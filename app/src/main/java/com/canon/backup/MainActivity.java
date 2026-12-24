@@ -14,7 +14,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
 import android.net.Uri;
+import android.net.http.SslError;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
@@ -34,6 +36,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.webkit.JavascriptInterface;
+import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -42,6 +45,7 @@ import android.webkit.WebViewClient;
 import java.io.BufferedReader;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -49,13 +53,38 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.URL;
+import java.security.SecureRandom;
+import java.security.cert.X509Certificate;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
 
 import org.json.JSONObject;
 
@@ -69,9 +98,43 @@ public class MainActivity extends Activity {
 
     private static final int REQ_STORAGE = 100;
 
+    /** HTTPS：相机使用自签名证书（CN 可在相机菜单自定义、通常与 IP 不一致），
+     *  局域网直连场景下统一信任相机证书并跳过主机名校验。 */
+    private static volatile SSLContext tlsCtx;
+
+    private static SSLContext tlsContext() throws Exception {
+        if (tlsCtx == null) {
+            synchronized (MainActivity.class) {
+                if (tlsCtx == null) {
+                    SSLContext sc = SSLContext.getInstance("TLS");
+                    sc.init(null, new TrustManager[]{new X509TrustManager() {
+                        @Override public void checkClientTrusted(X509Certificate[] chain, String authType) { }
+                        @Override public void checkServerTrusted(X509Certificate[] chain, String authType) { }
+                        @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+                    }}, new SecureRandom());
+                    tlsCtx = sc;
+                }
+            }
+        }
+        return tlsCtx;
+    }
+
+    /** 统一连接构造：http 原样，https 注入信任所有相机证书的 SSLSocketFactory 与宽松 HostnameVerifier。 */
+    private static HttpURLConnection openConn(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        if (c instanceof HttpsURLConnection) {
+            HttpsURLConnection h = (HttpsURLConnection) c;
+            h.setSSLSocketFactory(tlsContext().getSocketFactory());
+            h.setHostnameVerifier((hostname, session) -> true);
+        }
+        return c;
+    }
+
     private WebView webView;
-    /** 缩略图串行队列：一次只从相机下载一张，避免并发请求把相机 HTTP 服务压垮。 */
-    private final ExecutorService thumbExec = Executors.newSingleThreadExecutor();
+    /** 缩略图队列：2 线程（相机 HTTP 单流，一次只处理一个请求；2 个只为覆盖网络 RTT，多开只会排队/503）。 */
+    private final ExecutorService thumbExec = Executors.newFixedThreadPool(2);
+    /** 缩略图全局冷却截止时间：任一请求收到相机 429/502/503/504，全部缩略图线程先等一会儿再发，避免越忙越发。 */
+    private static volatile long thumbPauseUntil = 0;
     /** 通用异步请求池：GET / 事件轮询 / 下载全部走后台线程 + 回调，避免阻塞 WebView UI 线程（卡死）。 */
     private final ExecutorService apiExec = Executors.newCachedThreadPool();
     /** 后台保持：退到后台/锁屏后仍持续备份（WakeLock 保 CPU + 前台服务保进程）。 */
@@ -103,7 +166,13 @@ public class MainActivity extends Activity {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
         webView.setWebChromeClient(new WebChromeClient());
-        webView.setWebViewClient(new WebViewClient());
+        // WebView 直连预览（<img src=https://相机...>）：相机是自签名证书，放行 SSL 错误仅用于该本地页面加载相机资源
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                handler.proceed();
+            }
+        });
         // 渲染进程提权：退后台/锁屏后渲染进程不易被系统回收，JS 与 Java 心跳持续生效
         if (Build.VERSION.SDK_INT >= 26) {
             try { webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false); } catch (Exception e) { /* 忽略 */ }
@@ -233,100 +302,27 @@ public class MainActivity extends Activity {
     /** 原生网络桥：JS 通过 window.CameraBridge 调用，绕过浏览器 CORS。 */
     private class CameraBridge {
 
-        /** 原生 GET 请求，返回 {"status":<HTTP码>,"body":"<响应文本>","error":"<异常详情>"}。用于目录列表等 JSON 接口。 */
-        @JavascriptInterface
-        public String requestText(String url) {
-            return doGet(url, 10000);
-        }
-
-        /** 目录分页探测：带 Range 请求头（佳能部分机型以 items 为单位分页目录列表；
-         *  不支持的机型忽略 Range 返回第一页，由 JS 侧去重停止翻页）。返回与 requestText 相同格式。 */
-        @JavascriptInterface
-        public String requestTextRange(String url, String range) {
-            HttpURLConnection c = null;
+        /** 取错误响应 JSON 里的 message（如 "Device busy" / "Already started"），取不到返回空串。 */
+        private String errMessage(String body) {
             try {
-                c = (HttpURLConnection) new URL(url).openConnection();
-                c.setConnectTimeout(4000);
-                c.setReadTimeout(8000);
-                c.setRequestProperty("Accept", "application/json");
-                c.setRequestProperty("Accept-Encoding", "");   // 官方 sendRequest：禁 gzip
-                c.setRequestProperty("User-Agent", "canon-backup/1.0");
-                if (range != null && range.length() > 0) c.setRequestProperty("Range", range);
-                int code = c.getResponseCode();
-                InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-                ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                if (in != null) {
-                    byte[] buf = new byte[8192];
-                    int n;
-                    while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
-                    in.close();
-                }
-                c.disconnect();
-                return "{\"status\":" + code + ",\"body\":" + quote(bos.toString("UTF-8")) + "}";
-            } catch (Exception e) {
-                if (c != null) { try { c.disconnect(); } catch (Exception e2) { } }
-                return "{\"status\":0,\"body\":" + quote(e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "无详情" : e.getMessage())) + "}";
-            }
-        }
-
-        /** 连接探测专用：单次尝试 + 短超时，避免同步调用把界面卡住过久。 */
-        @JavascriptInterface
-        public String requestTextFast(String url) {
-            return doGetOnce(url, 6000);
-        }
-
-        /** 事件长轮询：相机无事件时挂起约 60s，按下快门后立即返回新文件列表。 */
-        @JavascriptInterface
-        public String pollEvents(String url) {
-            return doGet(url, 80000);
-        }
-
-        private String doGetOnce(String url, int readTimeoutMs) {
-            HttpURLConnection c = null;
-            try {
-                c = (HttpURLConnection) new URL(url).openConnection();
-                c.setConnectTimeout(4000);
-                c.setReadTimeout(readTimeoutMs);
-                c.setRequestProperty("Accept", "application/json");
-                c.setRequestProperty("Accept-Encoding", "");   // 官方 sendRequest：禁 gzip
-                c.setRequestProperty("User-Agent", "canon-backup/1.0");
-                int code = c.getResponseCode();
-                InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-                ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                if (in != null) {
-                    byte[] buf = new byte[8192];
-                    int n;
-                    while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
-                    in.close();
-                }
-                c.disconnect();
-                return "{\"status\":" + code + ",\"body\":" + quote(bos.toString("UTF-8")) + "}";
-            } catch (Exception e) {
-                String msg = e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "无详情" : e.getMessage());
-                return "{\"status\":0,\"body\":\"\",\"error\":" + quote(msg) + "}";
-            } finally {
-                if (c != null) c.disconnect();
-            }
+                JSONObject o = new JSONObject(body);
+                return o.optString("message", "").trim();
+            } catch (Exception e) { return ""; }
         }
 
         private String doGet(String url, int readTimeoutMs) {
             String lastErr = null;
-            for (int attempt = 0; attempt < 3; attempt++) {
+            // 相机忙（429/502/503/504）最多重试 1 次（短退避 700ms）：多个调用方层层重试只会把相机压得更忙
+            for (int attempt = 0; attempt < 2; attempt++) {
                 HttpURLConnection c = null;
                 try {
-                    c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setConnectTimeout(4000);
+                    c = openConn(url);
+                    c.setConnectTimeout(2500);
                     c.setReadTimeout(readTimeoutMs);
                     c.setRequestProperty("Accept", "application/json");
                     c.setRequestProperty("Accept-Encoding", "");   // 官方 sendRequest：禁 gzip
                     c.setRequestProperty("User-Agent", "canon-backup/1.0");
                     int code = c.getResponseCode();
-                    // 相机 HTTP 服务繁忙（读卡/传文件中）会临时返回 502/503/504/429，短暂等待后重试
-                    if ((code == 502 || code == 503 || code == 504 || code == 429) && attempt < 2) {
-                        lastErr = "HTTP " + code;
-                        try { Thread.sleep(900 * (attempt + 1)); } catch (InterruptedException ie) { /* 忽略 */ }
-                        continue;
-                    }
                     InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
                     ByteArrayOutputStream bos = new ByteArrayOutputStream();
                     if (in != null) {
@@ -335,242 +331,204 @@ public class MainActivity extends Activity {
                         while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
                         in.close();
                     }
-                    c.disconnect();
-                    return "{\"status\":" + code + ",\"body\":" + quote(bos.toString("UTF-8")) + "}";
+                    String body = bos.toString("UTF-8");
+                    // 完整读完：不 disconnect，让连接回到 keep-alive 池复用（少一次 TCP/TLS 握手）
+                    if (code == 200) c = null;
+                    if ((code == 502 || code == 503 || code == 504 || code == 429) && attempt < 1) {
+                        lastErr = "HTTP " + code;
+                        sleepQuiet(700);
+                        continue;
+                    }
+                    if (code >= 400) {
+                        String m = errMessage(body);
+                        return "{\"status\":" + code + ",\"body\":" + quote(body)
+                                + ",\"error\":" + quote("HTTP " + code + (m.isEmpty() ? "" : " " + m)) + "}";
+                    }
+                    return "{\"status\":" + code + ",\"body\":" + quote(body) + "}";
                 } catch (Exception e) {
-                    // 网络瞬时异常也重试；把最终异常类型与原因透传给 JS
-                    if (attempt < 2) {
+                    // 网络瞬时异常也重试一次；把最终异常类型与原因透传给 JS
+                    if (attempt < 1) {
                         lastErr = e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "无详情" : e.getMessage());
-                        try { Thread.sleep(900 * (attempt + 1)); } catch (InterruptedException ie) { /* 忽略 */ }
+                        sleepQuiet(700);
                         continue;
                     }
                     String msg = e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "无详情" : e.getMessage());
                     return "{\"status\":0,\"body\":\"\",\"error\":" + quote(msg) + "}";
                 } finally {
-                    if (c != null) c.disconnect();
+                    if (c != null) { try { c.disconnect(); } catch (Exception ignored) { } }
                 }
             }
             return "{\"status\":0,\"body\":\"\",\"error\":" + quote(lastErr == null ? "未知错误" : lastErr) + "}";
         }
 
 
-        /** 分块同步下载：每次最多下载 maxBytes 字节到临时文件，供 JS 逐块拉取（块间界面可刷新）。
-         * 返回 {"ok":true,"complete":bool,"bytes":N,"offset":M,"total":T} 或 {"ok":false,"error":...}。 */
-        @JavascriptInterface
-        public String downloadChunk(String url, String filename, long offset, long maxBytes) {
-            File base = getExternalFilesDir(null);
-            if (base == null) base = getCacheDir();
-            File dir = new File(base, "canon-tmp");
-            if (!dir.exists()) dir.mkdirs();
-            String safe = filename.replaceAll("[^A-Za-z0-9._-]", "_");
-            File tmp = new File(dir, safe + ".part");
-            HttpURLConnection c = null;
-            try {
-                long off = offset > 0 ? offset : tmp.length();
-                long chunk = maxBytes > 0 ? maxBytes : 1048576L;
-                c = (HttpURLConnection) new URL(url).openConnection();
-                c.setConnectTimeout(10000);
-                c.setReadTimeout(15000);
-                c.setRequestProperty("Accept", "*/*");
-                c.setRequestProperty("Accept-Encoding", "");   // 官方 sendRequest：禁 gzip
-                c.setRequestProperty("User-Agent", "canon-backup/1.0");
-                if (off > 0) {
-                    c.setRequestProperty("Range", "bytes=" + off + "-" + (off + chunk - 1));
-                }
-                int code = c.getResponseCode();
-                if (code == 502 || code == 503 || code == 504 || code == 429) {
-                    return "{\"ok\":false,\"busy\":true,\"error\":\"HTTP " + code + "\"}";
-                }
-                if (code != 200 && code != 206) {
-                    return "{\"ok\":false,\"error\":\"HTTP " + code + "\"}";
-                }
-                long total = -1;
-                String cl = c.getHeaderField("Content-Length");
-                if (cl != null && cl.trim().length() > 0) {
-                    try { total = Long.parseLong(cl.trim()); } catch (NumberFormatException nfe) { total = -1; }
-                    total = code == 206 ? off + total : total;
-                }
-                boolean append = code == 206;
-                if (code == 200 && off > 0) { off = 0; append = false; }   // 相机不支持 Range，从头写
+        /** 内存缓冲上限：≤该大小的文件（常见 JPG/HEIF）整份放内存下载，完整才写相册；更大的（RAW/视频）流式写私有临时文件，成功或失败都会删掉。 */
+        private static final long MEM_LIMIT = 12L * 1024L * 1024L;
 
-                InputStream in = new BufferedInputStream(c.getInputStream());
-                OutputStream fos = new BufferedOutputStream(new FileOutputStream(tmp, append));
-                byte[] buf = new byte[65536];
-                int n;
-                long written = 0;
-                while ((n = in.read(buf)) != -1) {
-                    fos.write(buf, 0, n); written += n;
-                    if (written >= chunk) break;
-                }
-                fos.close(); in.close(); c.disconnect();
-                long now = off + written;
-                boolean done = total > 0 ? now >= total : written < chunk;   // 无 Content-Length 时按不足块长判定结束
-                return "{\"ok\":true,\"complete\":" + done + ",\"bytes\":" + written + ",\"offset\":" + now + ",\"total\":" + total + "}";
-            } catch (Exception e) {
-                String msg = e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "无详情" : e.getMessage());
-                return "{\"ok\":false,\"error\":" + quote(msg) + "}";
-            } finally {
-                if (c != null) c.disconnect();
-            }
-        }
-
-        /** 分块下载完成后：把临时文件写入系统相册（CanonBackup 相簿），并返回校验结果。 */
+        /**
+         * 全新下载（替代旧的断点续传 downloadProg）：每次都是一次「从头下到完整」的独立任务。
+         *  - 小文件（≤ MEM_LIMIT）：整份放内存 ByteArrayOutputStream，下载中不落盘；
+         *  - 大文件 / 大小未知：流式写应用私有临时文件（唯一名），结束即删；
+         *  - 读完校验：字节数必须等于 Content-Length（以及 JS 传入的相机侧大小 expectSize），不等整份丢弃；
+         *  - 校验通过才写相册：Android 10+ 先以 IS_PENDING=1 插入（对其他 App 不可见），写完再置 0；
+         *    任何异常都会删除该占位记录，相册/磁盘永远不会留下「半个文件」。
+         * 回调 JSON：{"phase":"prog","bytes":N,"total":T} / {"phase":"done","ok":true,"bytes":N,"verified":true,"time":ms,"skipped":bool}
+         *          / {"phase":"busy","error":"HTTP 502"} / {"phase":"err","error":"..."}
+         * expectSize：相机侧文件大小（JS 若知道就传，不知道传 0 或负数；仅用于二次校验 + 本地已完整时跳过）。
+         */
         @JavascriptInterface
-        public String finalizeDownload(String filename) {
-            File base = getExternalFilesDir(null);
-            if (base == null) base = getCacheDir();
-            File tmp = new File(new File(base, "canon-tmp"), filename.replaceAll("[^A-Za-z0-9._-]", "_") + ".part");
-            if (!tmp.exists() || tmp.length() == 0) {
-                return "{\"ok\":false,\"error\":\"临时文件不存在\"}";
-            }
-            try {
-                String lower = filename.toLowerCase(Locale.ROOT);
-                boolean isVideo = lower.endsWith(".mp4") || lower.endsWith(".mov");
-                String mime;
-                Uri collection;
-                String ddir;
-                if (isVideo) {
-                    mime = "video/mp4";
-                    collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
-                    ddir = Environment.DIRECTORY_MOVIES + "/CanonBackup";
-                } else {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        // RAW：下载目录 + image/x-canon-cr3（原名 .CR3，不加后缀）
-                        mime = "image/x-canon-cr3";
-                        collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
-                        ddir = Environment.DIRECTORY_DOWNLOADS + "/CanonBackup";
-                    } else {
-                        mime = "image/jpeg";
-                        collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-                        ddir = Environment.DIRECTORY_PICTURES + "/CanonBackup";
-                    }
-                }
-                ContentValues cv = new ContentValues();
-                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
-                cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, ddir);
-                }
-                Uri u;
-                try {
-                    u = getContentResolver().insert(collection, cv);
-                } catch (IllegalArgumentException mie) {
-                    if ((lower.endsWith(".cr3") || lower.endsWith(".cr2")) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        // Downloads 被拒：降级相册 + image/jpeg + 原名
-                        cv.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
-                        cv.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
-                        cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/CanonBackup");
-                        u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
-                    } else {
-                        throw mie;
-                    }
-                }
-                if (u == null) return "{\"ok\":false,\"error\":\"写入相册失败\"}";
-                OutputStream os = getContentResolver().openOutputStream(u);
-                if (os == null) return "{\"ok\":false,\"error\":\"无法打开相册输出流\"}";
-                FileInputStream fis = new FileInputStream(tmp);
-                byte[] buf = new byte[65536];
-                int n;
-                long w = 0;
-                while ((n = fis.read(buf)) != -1) { os.write(buf, 0, n); w += n; }
-                fis.close(); os.close();
-                tmp.delete();
-                return "{\"ok\":true,\"bytes\":" + w + ",\"verified\":true}";
-            } catch (Exception e) {
-                String msg = e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "无详情" : e.getMessage());
-                return "{\"ok\":false,\"error\":" + quote(msg) + "}";
-            }
-        }
-
-        /** 异步进度下载：后台线程分块下载，每 256KB 回调一次进度到 JS（参数 4 个，与 JS 调用完全一致）。
-         * 断点续传（Range + 临时文件）+ Content-Length 完整性校验 + 完成后直接写入系统相册。
-         * 回调 JSON：{"phase":"prog","bytes":N,"total":T} / {"phase":"done","ok":true,"bytes":N,"verified":true}
-         *          / {"phase":"busy","error":"HTTP 502"} / {"phase":"err","error":"..."} */
-        @JavascriptInterface
-        public void downloadProg(String url, String filename, long offset, String cb) {
+        public void downloadFresh(String url, String filename, long expectSize, String cb) {
             apiExec.execute(() -> {
+                String r;
                 try {
-                    if (hasLocalFile(filename)) {
-                        // 本地已存在同名文件（含带 (1)(2) 后缀的旧副本）→ 直接跳过，不再重复下载
-                        final long t2 = queryLocalTime(filename);
-                        final String done2 = "{\"phase\":\"done\",\"ok\":true,\"bytes\":0,\"verified\":true,\"skipped\":true,\"time\":" + t2 + "}";
-                        final String js2 = "try{" + cb + "(" + quote(done2) + ");}catch(e){}";
-                        runOnUiThread(() -> webView.evaluateJavascript(js2, null));
-                        return;
-                    }
-                } catch (Exception ignored) {
+                    r = doDownloadFresh(url, filename, expectSize, cb);
+                } catch (Throwable t) {
+                    String msg = t.getClass().getSimpleName() + ": " + (t.getMessage() == null ? "无详情" : t.getMessage());
+                    r = "{\"phase\":\"err\",\"error\":" + quote(msg) + "}";
                 }
-                final String r = doDownloadProg(url, filename, offset, cb);
                 final String js = "try{" + cb + "(" + quote(r) + ");}catch(e){}";
-                runOnUiThread(() -> webView.evaluateJavascript(js, null));
+                runOnUiThread(() -> { try { webView.evaluateJavascript(js, null); } catch (Exception e) { } });
             });
         }
 
-        private String doDownloadProg(String url, String filename, long offset, String cb) {
-            File base = getExternalFilesDir(null);
-            if (base == null) base = getCacheDir();
-            File dir = new File(base, "canon-tmp");
-            if (!dir.exists()) dir.mkdirs();
-            String safe = filename.replaceAll("[^A-Za-z0-9._-]", "_");
-            File tmp = new File(dir, safe + ".part");
+        private static void cleanupTmp(File tmp) {
+            if (tmp != null) { try { if (tmp.exists()) tmp.delete(); } catch (Exception ignored) { } }
+        }
+
+        private String doDownloadFresh(String url, String filename, long expectSize, String cb) {
+            // 本地已有「大小正好等于相机文件大小」的完整备份 → 直接跳过（0 字节/半截不算）
+            if (expectSize > 0) {
+                try {
+                    if (localFileSize(filename) == expectSize) {
+                        final long t2 = queryLocalTime(filename);
+                        return "{\"phase\":\"done\",\"ok\":true,\"bytes\":" + expectSize + ",\"verified\":true,\"skipped\":true,\"time\":" + t2 + "}";
+                    }
+                } catch (Exception ignored) { }
+            }
             HttpURLConnection c = null;
+            File tmp = null;
             try {
-                long off = offset > 0 ? offset : tmp.length();
-                long total = -1;
-                boolean append = off > 0;
-                c = (HttpURLConnection) new URL(url).openConnection();
+                c = openConn(url);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(30000);
                 c.setRequestProperty("Accept", "*/*");
                 c.setRequestProperty("Accept-Encoding", "");   // 官方 sendRequest：禁 gzip
                 c.setRequestProperty("User-Agent", "canon-backup/1.0");
-                if (off > 0) c.setRequestProperty("Range", "bytes=" + off + "-");
                 int code = c.getResponseCode();
                 if (code == 502 || code == 503 || code == 504 || code == 429) {
                     return "{\"phase\":\"busy\",\"error\":\"HTTP " + code + "\"}";
                 }
-                if (code == 416 && off > 0) {
-                    // Range 起始已超出文件末尾：临时文件已完整（上次传输完成但写相册中断）
-                    return saveToGallery(filename, tmp, off);
-                }
-                if (code != 200 && code != 206) return "{\"phase\":\"err\",\"error\":\"HTTP " + code + "\"}";
+                if (code != 200) return "{\"phase\":\"err\",\"error\":\"HTTP " + code + "\"}";
+                long total = -1;
                 String cl = c.getHeaderField("Content-Length");
                 if (cl != null && cl.trim().length() > 0) {
-                    try { total = Long.parseLong(cl.trim()); } catch (NumberFormatException nfe) { total = -1; }
-                    total = code == 206 ? off + total : total;
+                    try { total = Long.parseLong(cl.trim()); } catch (NumberFormatException ignored) { total = -1; }
                 }
-                if (code == 200 && off > 0) { off = 0; append = false; }   // 相机不支持 Range，从头写
+                long expectedL = expectSize > 0 ? expectSize : total;
+                // 本地已有大小完全一致的完整备份（被强制重启的旧下载其实已写完 / 队列残留）→ 直接跳过，
+                // 避免同一文件再下一遍导致相册出现「名字 (1)」重复副本
+                if (expectedL > 0) {
+                    try {
+                        if (localFileSize(filename) == expectedL) {
+                            try { c.disconnect(); } catch (Exception ignored) { }
+                            c = null;
+                            final long t2 = queryLocalTime(filename);
+                            return "{\"phase\":\"done\",\"ok\":true,\"bytes\":" + expectedL + ",\"verified\":true,\"skipped\":true,\"time\":" + t2 + "}";
+                        }
+                    } catch (Exception ignored) { }
+                }
+                final long expected = expectedL;
+                final boolean useMem = expected > 0 && expected <= MEM_LIMIT;
+                ByteArrayOutputStream bos = useMem ? new ByteArrayOutputStream((int) expected) : null;
+                FileOutputStream fos = null;
+                if (!useMem) {
+                    File base = getExternalFilesDir(null);
+                    if (base == null) base = getCacheDir();
+                    File dir = new File(base, "canon-tmp");
+                    if (!dir.exists()) dir.mkdirs();
+                    // 唯一名临时文件：不会和任何历史残片混淆，用完即删
+                    tmp = new File(dir, filename.replaceAll("[^A-Za-z0-9._-]", "_") + "." + System.nanoTime() + ".dl");
+                    fos = new FileOutputStream(tmp);
+                }
+                long got = 0, lastCb = 0;
+                boolean fullyRead = false;
                 InputStream in = new BufferedInputStream(c.getInputStream());
-                OutputStream fos = new BufferedOutputStream(new FileOutputStream(tmp, append));
-                byte[] buf = new byte[65536];
-                int n;
-                long written = 0, lastCb = 0;
-                while ((n = in.read(buf)) != -1) {
-                    fos.write(buf, 0, n); written += n;
-                    if (written - lastCb >= 262144) {   // 每 256KB 回调一次进度，界面实时刷新
-                        lastCb = written;
-                        final String prog = "{\"phase\":\"prog\",\"bytes\":" + (off + written) + ",\"total\":" + total + "}";
-                        final String js2 = "try{" + cb + "(" + quote(prog) + ");}catch(e){}";
-                        runOnUiThread(() -> webView.evaluateJavascript(js2, null));
+                try {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        got += n;
+                        if (got > 512L * 1024L * 1024L) throw new java.io.IOException("文件超过 512MB 上限");
+                        if (useMem) {
+                            if (got > MEM_LIMIT) throw new java.io.IOException("超出内存缓冲上限");
+                            bos.write(buf, 0, n);
+                        } else {
+                            fos.write(buf, 0, n);
+                        }
+                        if (got - lastCb >= 262144) {
+                            lastCb = got;
+                            final String prog = "{\"phase\":\"prog\",\"bytes\":" + got + ",\"total\":" + (expected > 0 ? expected : total) + "}";
+                            final String js2 = "try{" + cb + "(" + quote(prog) + ");}catch(e){}";
+                            runOnUiThread(() -> { try { webView.evaluateJavascript(js2, null); } catch (Exception e) { } });
+                        }
+                    }
+                    fullyRead = true;
+                } finally {
+                    try { in.close(); } catch (Exception ignored) { }
+                    if (fos != null) { try { fos.close(); } catch (Exception ignored) { } }
+                    if (fullyRead) {
+                        c = null;   // 完整读完不 disconnect：连接回 keep-alive 池，下个文件复用，省一次 TLS 握手
+                    } else {
+                        try { c.disconnect(); } catch (Exception ignored) { }
+                        c = null;
                     }
                 }
-                fos.close(); in.close(); c.disconnect();
-                long bytes = off + written;
-                if (total > 0 && bytes != total) {
-                    return "{\"phase\":\"err\",\"error\":\"大小校验失败 " + bytes + "/" + total + "\"}";
+                // 完整性校验：任何一项不符 → 整份丢弃（内存直接丢、临时文件删除），绝不写相册
+                if (got <= 0) return "{\"phase\":\"err\",\"error\":\"下载为空\"}";
+                if (total > 0 && got != total) return "{\"phase\":\"err\",\"error\":\"传输不完整 " + got + "/" + total + "\"}";
+                if (expectSize > 0 && got != expectSize) return "{\"phase\":\"err\",\"error\":\"大小不符 " + got + "/" + expectSize + "\"}";
+                // 响应既无 Content-Length 也无外部期望大小（极少数固件/代理）：用官方 ?kind=info 的 filesize 做二次校验
+                if (!(total > 0) && !(expectSize > 0)) {
+                    long rs = fetchInfoSize(url);
+                    if (rs > 0 && got != rs) return "{\"phase\":\"err\",\"error\":\"大小不符 " + got + "/" + rs + "\"}";
                 }
-                // 写入系统相册（CanonBackup 相簿），完整下载后校验通过才写入
-                return saveToGallery(filename, tmp, bytes);
+                // 完整 → 写相册（内存字节直接写；大文件读临时文件写；写完 finally 会删临时文件）
+                return saveToGallery(filename, useMem ? bos.toByteArray() : null, tmp, got);
             } catch (Exception e) {
                 String msg = e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "无详情" : e.getMessage());
                 return "{\"phase\":\"err\",\"error\":" + quote(msg) + "}";
             } finally {
-                if (c != null) c.disconnect();
+                if (c != null) { try { c.disconnect(); } catch (Exception ignored) { } }
+                cleanupTmp(tmp);
             }
         }
 
-        /** 把已完整下载的临时文件写入系统相册（CanonBackup 相簿），CR3 兼容回退，成功后删除临时文件。 */
-        private String saveToGallery(String filename, File tmp, long bytes) {
+        /** 取相机侧文件大小（官方 ?kind=info 返回的 filesize）；失败/不支持返回 -1。仅下载响应缺 Content-Length 时兜底校验完整性。 */
+        private long fetchInfoSize(String url) {
+            try {
+                if (url == null || url.isEmpty()) return -1;
+                String u = url;
+                if (!u.contains("?")) u = u + "?kind=info";
+                else if (!u.contains("kind=")) u = u + "&kind=info";
+                else return -1;
+                byte[] raw = fetchSmallBytes(u, 1500, 3000, 32 * 1024, null, 1);
+                if (raw == null || raw.length == 0) return -1;
+                JSONObject o = new JSONObject(new String(raw, "UTF-8"));
+                String fs = o.optString("filesize", "").trim();
+                if (fs.isEmpty()) return -1;
+                return Long.parseLong(fs);
+            } catch (Exception e) { return -1; }
+        }
+
+        /**
+         * 把已完整下载的内容写入系统相册（CanonBackup 相簿），CR3 兼容回退。
+         * 防止「半个文件」：Android 10+ 先以 IS_PENDING=1 插入占位（对其他 App 不可见），
+         * 写完校验字节数再把 IS_PENDING 置 0；任何一步失败都 delete 占位记录，相册里不会出现未完成的文件。
+         */
+        private String saveToGallery(String filename, byte[] mem, File tmp, long bytes) {
+            Uri u = null;
+            OutputStream os = null;
+            boolean pendingUsed = false;
             try {
                 String lower = filename.toLowerCase(Locale.ROOT);
                 boolean isCr = lower.endsWith(".cr3") || lower.endsWith(".cr2");
@@ -578,20 +536,15 @@ public class MainActivity extends Activity {
                 String mime;
                 Uri collection;
                 String ddir;
-                String display = filename;
                 if (isCr) {
-                    // RAW：存入「下载/CanonBackup」，保持原名 .CR3（MIME image/x-canon-cr3 与 .cr3 后缀匹配，不会被追加 .jpg）
-                    // 需配合「所有文件访问权限」：开启后目录级检测 + MediaStore 均不受重装限制，防重彻底生效
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
                         ddir = Environment.DIRECTORY_DOWNLOADS + "/CanonBackup";
                         mime = "image/x-canon-cr3";
                     } else {
-                        // 极老系统无 Downloads 集合：降级相册（image/jpeg 会带 .jpg 后缀，内容仍为 RAW 原样）
                         collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
                         ddir = Environment.DIRECTORY_PICTURES + "/CanonBackup";
                         mime = "image/jpeg";
-                        display = filename;
                     }
                 } else if (isVideo) {
                     mime = "video/mp4";
@@ -603,35 +556,49 @@ public class MainActivity extends Activity {
                     ddir = Environment.DIRECTORY_PICTURES + "/CanonBackup";
                 }
                 ContentValues cv = new ContentValues();
-                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, display);
+                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
                 cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     cv.put(MediaStore.MediaColumns.RELATIVE_PATH, ddir);
+                    cv.put(MediaStore.MediaColumns.IS_PENDING, 1);   // 写完前对其他 App 不可见
+                    pendingUsed = true;
                 }
-                Uri u;
                 try {
                     u = getContentResolver().insert(collection, cv);
                 } catch (IllegalArgumentException mie) {
                     if (isCr && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        // Downloads 被个别 ROM 拒绝：降级相册 + image/jpeg + 原名（系统可能自动补 .jpg 后缀，内容仍为 RAW 原样）
                         cv.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
                         cv.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
                         cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/CanonBackup");
-                        u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                        cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                        collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                        u = getContentResolver().insert(collection, cv);
                     } else {
                         throw mie;
                     }
                 }
                 if (u == null) return "{\"phase\":\"err\",\"error\":\"写入相册失败\"}";
-                OutputStream os = getContentResolver().openOutputStream(u);
-                if (os == null) return "{\"phase\":\"err\",\"error\":\"无法打开相册输出流\"}";
-                FileInputStream fis = new FileInputStream(tmp);
-                byte[] buf = new byte[65536];
-                int n;
-                long w = 0;
-                while ((n = fis.read(buf)) != -1) { os.write(buf, 0, n); w += n; }
-                fis.close(); os.close();
-                tmp.delete();
+                os = getContentResolver().openOutputStream(u);
+                if (os == null) throw new java.io.IOException("无法打开相册输出流");
+                InputStream src = mem != null ? new ByteArrayInputStream(mem) : new FileInputStream(tmp);
+                try {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    long w = 0;
+                    while ((n = src.read(buf)) != -1) { os.write(buf, 0, n); w += n; }
+                    os.flush();
+                    if (w <= 0 || (bytes > 0 && w != bytes)) throw new java.io.IOException("写入相册大小不符 " + w + "/" + bytes);
+                } finally {
+                    try { src.close(); } catch (Exception ignored) { }
+                }
+                try { os.close(); } catch (Exception ignored) { }
+                os = null;
+                if (pendingUsed) {
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    int upd = getContentResolver().update(u, done, null, null);
+                    if (upd <= 0) throw new java.io.IOException("完成相册记录失败");
+                }
                 long shot = 0;
                 try {
                     Cursor cq = getContentResolver().query(u, new String[]{MediaStore.Images.ImageColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED}, null, null, null);
@@ -641,10 +608,11 @@ public class MainActivity extends Activity {
                         if (tk > 0) shot = tk; else if (md > 0) shot = md * 1000L;
                     }
                     if (cq != null) cq.close();
-                } catch (Exception ignored) {
-                }
+                } catch (Exception ignored) { }
                 return "{\"phase\":\"done\",\"ok\":true,\"bytes\":" + bytes + ",\"verified\":true,\"time\":" + shot + "}";
             } catch (Exception e) {
+                if (os != null) { try { os.close(); } catch (Exception ignored) { } }
+                if (u != null) { try { getContentResolver().delete(u, null, null); } catch (Exception ignored) { } }
                 String msg = e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "无详情" : e.getMessage());
                 return "{\"phase\":\"err\",\"error\":" + quote(msg) + "}";
             }
@@ -753,56 +721,192 @@ public class MainActivity extends Activity {
             return map.toString();
         }
 
-        @JavascriptInterface
-        public boolean hasLocalFile(String filename) {
-            if (filename == null || filename.isEmpty()) return false;
-            String[] proj = new String[]{MediaStore.MediaColumns._ID};
-            // 前缀匹配：兼容历史重复副本（IMG_xxx.CR3、IMG_xxx.CR3 (1)…）
-            String sel = MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?";
-            String[] args = new String[]{filename + "%"};
-            // 0) 全部文件访问权限：直接文件系统检测（最可靠，重装后旧文件照样命中）
+        /**
+         * 查询本地同名文件大小：-1 不存在；0 存在但为 0 字节（上次写相册失败留下的占位）；>0 实际字节数。
+         * 前缀匹配：兼容历史重复副本（IMG_xxx.CR3、IMG_xxx.CR3 (1)…）；按 DISPLAY_NAME LIKE 命中的多个记录取最大大小。
+         */
+        private long localFileSize(String filename) {
+            if (filename == null || filename.isEmpty()) return -1;
+            String low = filename.toLowerCase(Locale.ROOT);
+            long best = -1;
+            // 0) 全部文件访问权限：直接文件系统检测（最可靠，重装后旧文件照样命中）；多个同名副本取最大
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
                 try {
                     File dl = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "CanonBackup");
                     if (dl.isDirectory()) {
-                        String low = filename.toLowerCase(Locale.ROOT);
-                        String[] fs = dl.list();
+                        File[] fs = dl.listFiles();
                         if (fs != null) {
-                            for (String f : fs) {
-                                if (f.toLowerCase(Locale.ROOT).startsWith(low)) return true;
+                            for (File f : fs) {
+                                if (f.getName().toLowerCase(Locale.ROOT).startsWith(low) && f.length() > 0 && f.length() > best) best = f.length();
                             }
                         }
                     }
                 } catch (Exception ignored) {
                 }
             }
+            String[] proj = new String[]{MediaStore.MediaColumns.SIZE};
+            String sel = MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?";
+            String[] args = new String[]{filename + "%"};
             ContentResolver cr = getContentResolver();
-            // 1) Files 全集优先：权限授予后覆盖图片/视频/下载全部（Downloads 集合单独查在 Android13+ 只见当前安装期的文件）
-            Cursor cur = null;
-            try {
-                cur = cr.query(MediaStore.Files.getContentUri("external"), proj, sel, args, null);
-                if (cur != null && cur.moveToFirst()) return true;
-            } catch (Exception ignored) {
-            } finally {
-                if (cur != null) cur.close();
-            }
-            // 2) 兜底：图片/视频/下载 三集合分别查
             Uri[] uris = new Uri[]{
+                    MediaStore.Files.getContentUri("external"),
                     MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                     MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
                     MediaStore.Downloads.EXTERNAL_CONTENT_URI
             };
             for (Uri u : uris) {
-                cur = null;
+                Cursor cur = null;
                 try {
                     cur = cr.query(u, proj, sel, args, null);
-                    if (cur != null && cur.moveToFirst()) return true;
+                    if (cur != null) {
+                        while (cur.moveToNext()) {
+                            long sz = cur.getLong(0);
+                            if (sz > best) best = sz;
+                        }
+                    }
                 } catch (Exception ignored) {
                 } finally {
                     if (cur != null) cur.close();
                 }
             }
-            return false;
+            return best;
+        }
+
+        /** 一次返回 CanonBackup 目录里所有本地备份文件 {文件名: 字节数}；用于「已备份审查」：本地删除→已删除、大小不符→不完整。 */
+        @JavascriptInterface
+        public String getLocalFiles() {
+            JSONObject map = new JSONObject();
+            try {
+                // 0) 有「所有文件访问权限」：直接列公共目录（最全、最快）
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
+                    String[] dirs = {Environment.DIRECTORY_PICTURES, Environment.DIRECTORY_MOVIES, Environment.DIRECTORY_DOWNLOADS};
+                    for (String d : dirs) {
+                        try {
+                            File f = new File(Environment.getExternalStoragePublicDirectory(d), "CanonBackup");
+                            if (!f.isDirectory()) continue;
+                            File[] fs = f.listFiles();
+                            if (fs == null) continue;
+                            for (File x : fs) {
+                                if (x.isFile() && x.length() > 0) {
+                                    long prev = map.optLong(x.getName(), 0);
+                                    if (x.length() > prev) map.put(x.getName(), x.length());
+                                }
+                            }
+                        } catch (Exception ignored) { }
+                    }
+                }
+                // 1) MediaStore：本 App 写入相册的文件（未开全部文件权限也能看到）
+                String[] proj = new String[]{MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE};
+                String sel;
+                String[] args;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    sel = MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?";
+                    args = new String[]{"%CanonBackup%"};
+                } else {
+                    sel = MediaStore.MediaColumns.DATA + " LIKE ?";
+                    args = new String[]{"%/CanonBackup/%"};
+                }
+                Uri[] uris = new Uri[]{
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                };
+                for (Uri u : uris) {
+                    Cursor cur = null;
+                    try {
+                        cur = getContentResolver().query(u, proj, sel, args, null);
+                        if (cur != null) {
+                            int iN = cur.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME);
+                            int iS = cur.getColumnIndex(MediaStore.MediaColumns.SIZE);
+                            while (cur.moveToNext()) {
+                                if (iN < 0) continue;
+                                String nm = cur.getString(iN);
+                                long sz = iS >= 0 ? cur.getLong(iS) : 0;
+                                if (nm == null || nm.length() == 0 || sz <= 0) continue;
+                                long prev = map.optLong(nm, 0);
+                                if (sz > prev) map.put(nm, sz);
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    } finally {
+                        if (cur != null) cur.close();
+                    }
+                }
+            } catch (Exception ignored) { }
+            return map.toString();
+        }
+
+        /**
+         * 删除 CanonBackup 目录里指定文件名（含「名字 (n)」历史副本）且大小正好等于 badSize 的本地记录，
+         * 用于重新下载「不完整/半截」文件前清理坏文件，避免相册里出现「名字 (1)」重复副本。
+         * 只动 CanonBackup 目录且只删大小匹配的条目，不会误删原片。
+         */
+        @JavascriptInterface
+        public int removeLocalBackup(String filename, long badSize) {
+            if (filename == null || filename.isEmpty() || badSize <= 0) return 0;
+            int removed = 0;
+            // 0) 全部文件访问权限：直接删公共目录里的坏文件
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
+                String[] dirs = {Environment.DIRECTORY_PICTURES, Environment.DIRECTORY_MOVIES, Environment.DIRECTORY_DOWNLOADS};
+                for (String d : dirs) {
+                    try {
+                        File dir = new File(Environment.getExternalStoragePublicDirectory(d), "CanonBackup");
+                        File[] fs = dir.listFiles();
+                        if (fs == null) continue;
+                        for (File f : fs) {
+                            String nm = f.getName();
+                            if ((nm.equals(filename) || nm.startsWith(filename + " (")) && f.length() == badSize) {
+                                if (f.delete()) removed++;
+                            }
+                        }
+                    } catch (Exception ignored) { }
+                }
+            }
+            // 1) MediaStore：按大小 + 目录定位后逐条判断名字并删除（用 _ID 拼 item Uri）
+            String[] proj = new String[]{MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME};
+            String sel;
+            String[] args;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                sel = MediaStore.MediaColumns.SIZE + " = ? AND " + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?";
+                args = new String[]{String.valueOf(badSize), "%CanonBackup%"};
+            } else {
+                sel = MediaStore.MediaColumns.SIZE + " = ? AND " + MediaStore.MediaColumns.DATA + " LIKE ?";
+                args = new String[]{String.valueOf(badSize), "%/CanonBackup/%"};
+            }
+            Uri[] uris = new Uri[]{
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            };
+            for (Uri collection : uris) {
+                Cursor cur = null;
+                try {
+                    cur = getContentResolver().query(collection, proj, sel, args, null);
+                    List<Long> ids = new ArrayList<>();
+                    if (cur != null) {
+                        int iId = cur.getColumnIndex(MediaStore.MediaColumns._ID);
+                        int iN = cur.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME);
+                        while (cur.moveToNext()) {
+                            if (iId < 0 || iN < 0) continue;
+                            String nm = cur.getString(iN);
+                            if (nm == null) continue;
+                            if (nm.equals(filename) || nm.startsWith(filename + " (")) ids.add(cur.getLong(iId));
+                        }
+                    }
+                    if (cur != null) cur.close();
+                    cur = null;
+                    for (Long id : ids) {
+                        try {
+                            Uri item = Uri.withAppendedPath(collection, String.valueOf(id));
+                            if (getContentResolver().delete(item, null, null) > 0) removed++;
+                        } catch (Exception ignored) { }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    if (cur != null) cur.close();
+                }
+            }
+            return removed;
         }
 
         /** 检查并请求存储权限（Android 10+ 写入相册无需权限，此方法保证兼容并满足应用完整性）。 */
@@ -825,136 +929,10 @@ public class MainActivity extends Activity {
             return true; // API 29-32 写入 MediaStore 无需存储权限
         }
 
-        /** 断点续传下载（v1.2.0）：
-         * 请求带 Range: bytes=offset-，写入 app 私有临时文件（可断电续传），
-         * 完整下载后做大小校验，通过才拷入手机相册并清理临时文件。
-         * 返回 JSON：{ok, complete, bytes(本次新增), offset(新偏移), total, verified, error}。 */
-        @JavascriptInterface
-        public String download(String url, String filename, long offset) {
-            return downloadImpl(url, filename, offset);
-        }
-
-        private String downloadImpl(String url, String filename, long offset) {
-            File base = getExternalFilesDir(null);
-            if (base == null) base = getCacheDir();
-            File dir = new File(base, "canon-tmp");
-            if (!dir.exists()) dir.mkdirs();
-            String safe = filename.replaceAll("[^A-Za-z0-9._-]", "_");
-            File tmp = new File(dir, safe + ".part");
-            HttpURLConnection c = null;
-            try {
-                long off = offset > 0 ? offset : tmp.length();   // 已有临时文件则从其大小续传
-                c = (HttpURLConnection) new URL(url).openConnection();
-                c.setConnectTimeout(10000);
-                c.setReadTimeout(15000);
-                c.setRequestProperty("Accept", "*/*");
-                c.setRequestProperty("Accept-Encoding", "");   // 官方 sendRequest：禁 gzip
-                c.setRequestProperty("User-Agent", "canon-backup/1.0");
-                if (off > 0) c.setRequestProperty("Range", "bytes=" + off + "-");
-                int code = c.getResponseCode();
-                if (code == 502 || code == 503 || code == 504 || code == 429) {
-                    return "{\"ok\":false,\"busy\":true,\"error\":\"HTTP " + code + "\"}";
-                }
-                if (code != 200 && code != 206) {
-                    return "{\"ok\":false,\"error\":\"HTTP " + code + "\"}";
-                }
-                long total = -1;
-                String cl = c.getHeaderField("Content-Length");
-                if (cl != null && cl.trim().length() > 0) {
-                    try { total = Long.parseLong(cl.trim()); } catch (NumberFormatException nfe) { total = -1; }
-                    total = code == 206 ? off + total : total;
-                }
-                boolean append = code == 206;
-                if (code == 200 && off > 0) { off = 0; append = false; }   // 相机不支持 Range，从头写
-
-                InputStream in = new BufferedInputStream(c.getInputStream());
-                OutputStream fos = new BufferedOutputStream(new FileOutputStream(tmp, append));
-                byte[] buf = new byte[65536];
-                int n;
-                long written = 0;
-                while ((n = in.read(buf)) != -1) { fos.write(buf, 0, n); written += n; }
-                fos.close(); in.close(); c.disconnect(); c = null;
-
-                long now = off + written;
-                if (total > 0 && now < total) {
-                    // 部分完成（网络断开/相机繁忙截断）：记录偏移供下次续传
-                    return "{\"ok\":true,\"complete\":false,\"bytes\":" + written + ",\"offset\":" + now + ",\"total\":" + total + ",\"verified\":true}";
-                }
-                boolean verified = total <= 0 || now >= total;   // 大小校验：有 Content-Length 时偏移达标才完整
-                if (total > 0 && now > total) verified = false;
-
-                // 完整性通过 → 拷入相册/影片
-                String lower = filename.toLowerCase(Locale.ROOT);
-                boolean isVideo = lower.endsWith(".mp4") || lower.endsWith(".mov");
-                String mime;
-                Uri collection;
-                String ddir;
-                if (isVideo) {
-                    mime = "video/mp4";
-                    collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
-                    ddir = Environment.DIRECTORY_MOVIES + "/CanonBackup";
-                } else {
-                    mime = "image/jpeg";
-                    collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-                    ddir = Environment.DIRECTORY_PICTURES + "/CanonBackup";
-                }
-                ContentValues cv = new ContentValues();
-                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
-                cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, ddir);
-                }
-                Uri uri = getContentResolver().insert(collection, cv);
-                if (uri == null) {
-                    return "{\"ok\":false,\"error\":\"无法创建文件\"}";
-                }
-                InputStream fin = new BufferedInputStream(new java.io.FileInputStream(tmp));
-                OutputStream fout = new BufferedOutputStream(getContentResolver().openOutputStream(uri));
-                byte[] fbuf = new byte[65536];
-                int fn;
-                while ((fn = fin.read(fbuf)) != -1) fout.write(fbuf, 0, fn);
-                fout.flush(); fout.close(); fin.close();
-                tmp.delete();
-                return "{\"ok\":true,\"complete\":true,\"bytes\":" + now + ",\"offset\":" + now + ",\"verified\":" + verified + "}";
-            } catch (Exception e) {
-                if (c != null) c.disconnect();
-                String msg = e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "无详情" : e.getMessage());
-                return "{\"ok\":false,\"error\":" + quote(msg) + "}";
-            } finally {
-                if (c != null) c.disconnect();
-            }
-        }
-
-        @JavascriptInterface
-        public int statusBarHeightPx() {
-            // 精确读取状态栏高度（px）：沉浸式布局下让页面顶部安全区与状态栏对齐
-            try {
-                WindowInsets insets = getWindow().getDecorView().getRootWindowInsets();
-                if (insets != null) {
-                    if (Build.VERSION.SDK_INT >= 30) {
-                        return insets.getInsets(WindowInsets.Type.systemBars()).top;
-                    }
-                    return insets.getSystemWindowInsetTop();
-                }
-            } catch (Exception e) { }
-            int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
-            if (id > 0) return getResources().getDimensionPixelSize(id);
-            return (int)(24 * getResources().getDisplayMetrics().density);
-        }
-
         /** 检测桥是否存在（供 JS 判断是否原生环境）。 */
         @JavascriptInterface
         public boolean available() {
             return true;
-        }
-
-        /** 事件轮询状态实时入日志面板（JS window.__evtLog），供用户复制日志排查。 */
-        private void evtLog(final String msg) {
-            runOnUiThread(() -> {
-                try {
-                    webView.evaluateJavascript("try{window.__evtLog && window.__evtLog(" + quote(msg) + ");}catch(e){}", null);
-                } catch (Exception e) { /* 忽略 */ }
-            });
         }
 
         // ================= 官方 CCAPI 事件实现（1:1 移植 Sample/Android 1.4.0f） =================
@@ -1050,15 +1028,28 @@ public class MainActivity extends Activity {
                 String out;
                 HttpURLConnection c = null;
                 try {
-                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c = openConn(url);
                     evtConn = c;
                     c.setRequestMethod("GET");
-                    c.setConnectTimeout(60000);                 // 官方 DEFAULT_TIMEOUT
-                    c.setReadTimeout(60000);
+                    c.setConnectTimeout(8000);                  // 连接超时独立收紧：相机断电时尽快返回由事件循环退避重试
+                    c.setReadTimeout(60000);                    // 官方 DEFAULT_TIMEOUT（长轮询挂起）
                     c.setRequestProperty("Accept-Encoding", ""); // 与官方 sendRequest 一致
                     int code = c.getResponseCode();
                     if (code != 200) {
                         out = "HTTP " + code;
+                        // 把相机 JSON 里的 message（Device busy / Already started …）带给 JS，便于区分处理
+                        try {
+                            InputStream es = c.getErrorStream();
+                            if (es != null) {
+                                byte[] eb = new byte[2048];
+                                int r = es.read(eb);
+                                if (r > 0) {
+                                    String m = errMessage(new String(eb, 0, r, "UTF-8"));
+                                    if (!m.isEmpty()) out += " " + m;
+                                }
+                                try { es.close(); } catch (Exception ignored) { }
+                            }
+                        } catch (Exception ignored) { }
                     } else {
                         int len = c.getContentLength();
                         InputStream in = c.getInputStream();
@@ -1077,7 +1068,7 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     out = "ERR " + e.getClass().getSimpleName();
                 } finally {
-                    evtConn = null;
+                    if (evtConn == c) evtConn = null;   // 只清自己的引用，避免旧线程收尾把新会话的 evtConn 置空
                     if (c != null) { try { c.disconnect(); } catch (Exception e) { } }
                 }
                 evtCb(cb, out);
@@ -1099,16 +1090,34 @@ public class MainActivity extends Activity {
                 String out = "CLOSED";
                 try {
                     URL u = new URL(url);
-                    sock = new Socket(u.getHost(), u.getPort());
+                    boolean tlsUrl = "https".equalsIgnoreCase(u.getProtocol());
+                    int uport = u.getPort() > 0 ? u.getPort() : (tlsUrl ? 443 : 80);
+                    // 连接必须带超时（不带超时的阻塞 connect 在相机断电时可能卡 1~2 分钟，事件流迟迟无法重连）
+                    if (tlsUrl) {
+                        // https：先建立带超时的普通 Socket，再叠加 TLS（信任相机自签名证书，不做主机名校验）
+                        Socket raw = new Socket();
+                        raw.connect(new InetSocketAddress(u.getHost(), uport), 8000);
+                        sock = ((javax.net.ssl.SSLSocketFactory) tlsContext().getSocketFactory())
+                                .createSocket(raw, u.getHost(), uport, true);
+                    } else {
+                        sock = new Socket();
+                        sock.connect(new InetSocketAddress(u.getHost(), uport), 8000);
+                    }
                     evtSocket = sock;
                     sock.setSoTimeout(60000);                  // 官方 DEFAULT_TIMEOUT（心跳帧会持续重置）
+                    if (sock instanceof SSLSocket) ((SSLSocket) sock).startHandshake();
                     InputStream in = sock.getInputStream();
                     OutputStream os = sock.getOutputStream();
-                    // 官方请求行 + 请求头（HttpCommunication.getChunkResponse 原样）
+                    // 官方请求行 + 请求头（HttpCommunication.getChunkResponse 原样）；
+                    // 非默认端口时 Host 必须带端口（HTTP/1.1 规范），并禁 gzip（响应体是二进制事件帧，不能解压）
+                    String hostHdr = u.getHost();
+                    boolean defPort = ("https".equalsIgnoreCase(u.getProtocol()) && uport == 443)
+                            || ("http".equalsIgnoreCase(u.getProtocol()) && uport == 80);
+                    if (!defPort) hostHdr += ":" + uport;
                     StringBuilder req = new StringBuilder();
                     req.append("GET ").append(u.getFile()).append(" HTTP/1.1\r\n");
-                    req.append("HOST: ").append(u.getHost()).append("\r\n");
-                    req.append("Accept-Encoding: gzip\r\n");
+                    req.append("HOST: ").append(hostHdr).append("\r\n");
+                    req.append("Accept-Encoding: identity\r\n");
                     req.append("\r\n");
                     os.write(req.toString().getBytes("ISO-8859-1"));
                     os.flush();
@@ -1139,7 +1148,11 @@ public class MainActivity extends Activity {
                         while (!evtStopped && !Thread.currentThread().isInterrupted()) {
                             String sizeLine = readLineRaw(in);
                             int size;
-                            try { size = Integer.parseInt(sizeLine.trim(), 16); }
+                            try {
+                                int semi = sizeLine.indexOf(';');   // 忽略 chunk extension
+                                String hex = (semi >= 0 ? sizeLine.substring(0, semi) : sizeLine).trim();
+                                size = Integer.parseInt(hex, 16);
+                            }
                             catch (NumberFormatException e) { out = "ERR BadChunk"; break; }
                             if (size == 0) { out = "CLOSED"; break; }
                             byte[] chunk = readBytesRaw(in, size);
@@ -1164,7 +1177,7 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     out = evtStopped ? "STOPPED" : ("ERR " + e.getClass().getSimpleName());
                 } finally {
-                    evtSocket = null;
+                    if (evtSocket == sock) evtSocket = null;   // 只清自己的引用，避免旧流收尾把新流的 evtSocket 置空
                     if (sock != null) { try { sock.close(); } catch (Exception e) { } }
                 }
                 evtCb(cb, out);   // 结束信号（帧已在循环中持续回调）
@@ -1186,7 +1199,7 @@ public class MainActivity extends Activity {
             apiExec.execute(() -> {
                 HttpURLConnection c = null;
                 try {
-                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c = openConn(url);
                     c.setRequestMethod("DELETE");
                     c.setConnectTimeout(6000);
                     c.setReadTimeout(6000);
@@ -1197,103 +1210,315 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** 异步 GET（requestText 的异步版）：后台线程请求，完成回调 cb(<JSON 字符串>)。 */
+        /** 异步 GET（列表/能力/增量探测都走它）：后台线程请求，完成回调 cb(<JSON 字符串>)。 */
         @JavascriptInterface
         public void asyncGet(String url, String cb) {
             apiExec.execute(() -> {
                 final String r = doGet(url, 20000);   // 相机忙时枚举目录慢，放宽读超时到 20s
                 final String js = "try{" + cb + "(" + quote(r) + ");}catch(e){}";
-                runOnUiThread(() -> webView.evaluateJavascript(js, null));
+                runOnUiThread(() -> { try { if (webView != null) webView.evaluateJavascript(js, null); } catch (Exception e) { } });
             });
         }
 
-        /** 异步事件长轮询（pollEvents 的异步版）：后台线程挂起最长 80s，不冻结界面。 */
+        /* ===== 图库缩略图：只有一个尺寸，一次上屏就是正向的（已取消「高清缩略图」后台补图） =====
+         * 同一任务内先取 ?kind=info 的 rotate（0/90/180/270，缓存 .rot 后同图 0 请求），
+         * 再取 ?kind=thumbnail 内嵌小图（160x120，几 KB），需要时按 rotate 顺时针摆正后落盘，
+         * 只回调一次最终图（final=1）—— 首屏即正图、无闪烁，也不再向相机请求 ?kind=display 大图。
+         * 只有相机明确不支持缩略图（400/404/406/415）时才用一次 ?kind=display 摆正兜底；
+         * 相机忙（503/超时）不走 display 兜底，直接失败交给 JS 稍后重试，避免忙时再压 8MB 大请求。
+         * 缓存 cacheDir/thumbs3/：<key>.lo.jpg 摆正后的缩略图（rotate=0 且 JPEG 时原样落盘不转码），
+         *   <key>.rot 该文件的 rotate 缓存（0 也缓存，避免重复 info 请求）。
+         */
         @JavascriptInterface
-        public void asyncPoll(String url, String cb) {
-            apiExec.execute(() -> {
-                final String r = doGet(url, 80000);
-                final String js = "try{" + cb + "(" + quote(r) + ");}catch(e){}";
-                runOnUiThread(() -> webView.evaluateJavascript(js, null));
-            });
-        }
-
-        /** 异步断点续传下载（download 的异步版）：后台线程下载，完成回调 cb(<JSON 字符串>)。 */
-        @JavascriptInterface
-        public void asyncDownload(String url, String filename, long offset, String cb) {
-            apiExec.execute(() -> {
-                final String r = downloadImpl(url, filename, offset);
-                final String js = "try{" + cb + "(" + quote(r) + ");}catch(e){}";
-                runOnUiThread(() -> webView.evaluateJavascript(js, null));
-            });
-        }
-
-        /** 生成并缓存缩略图（串行队列执行，避免并发压相机）：
-         * 首次从相机下载一次原图 → 采样缩放为 256px JPEG 存本地缓存；之后命中缓存立即返回。
-         * 完成后回调 JS：cb(<href>, <本地 file:// URL 或空字符串>)。 */
-        @JavascriptInterface
-        public void thumb(final String url, final String filename, final String href, final String cb) {
+        public void thumbGet(final String baseUrl, final String href, final String filename, final String cb) {
             thumbExec.execute(() -> {
-                String r = doThumb(url, filename);
-                final String js = "try{" + cb + "(" + quote(href) + "," + quote(r) + ");}catch(e){}";
-                runOnUiThread(() -> webView.evaluateJavascript(js, null));
+                try {
+                    if (href == null || !href.startsWith("/")) { emitThumb(cb, href, "", true); return; }
+                    String base = normalizeBase(baseUrl);
+                    if (base.isEmpty()) { emitThumb(cb, href, "", true); return; }
+                    String baseKey = Integer.toHexString(base.hashCode()) + "_" + safeThumbName(filename);
+                    File dir = thumbDir();
+                    File loF = new File(dir, baseKey + ".lo.jpg");
+                    File rotF = new File(dir, baseKey + ".rot");
+                    // 只有「图 + 方向」都拿到才算有效缓存：方向未知时缓存的图可能是歪的，删掉重取一次
+                    if (loF.exists() && loF.length() > 0 && rotF.exists()) {
+                        emitThumb(cb, href, loF.toURI().toString(), true);
+                        return;
+                    }
+                    if (loF.exists()) loF.delete();   // 0 字节坏缓存 / 方向未知的旧缓存
+                    // 1) 先拿方向（缓存在 .rot，之后同图 0 请求；短超时 1 次，失败不阻塞缩略图）
+                    int rot = fetchRotate(base, href, dir, baseKey);
+                    if (rot < 0) rot = 0;   // 方向未知：先按 0 出图，但 .rot 未写，下次会重取方向
+                    int[] st = new int[1];
+                    byte[] raw = fetchSmallBytes(base + href + "?kind=thumbnail", 2500, 6000, 2 * 1024 * 1024, st);
+                    if (raw != null && raw.length > 0) {
+                        String loUrl;
+                        if (rot == 0 && isJpeg(raw)) {
+                            loUrl = saveBytesAtomic(dir, loF, raw) ? loF.toURI().toString() : "";
+                        } else {
+                            loUrl = saveScaledThumb(dir, loF.getName(), raw, 480, rot);
+                        }
+                        emitThumb(cb, href, loUrl, true);
+                        return;
+                    }
+                    // 2) 仅「格式明确不支持缩略图」时用 display 兜底；503/超时不压大请求
+                    boolean unsupported = st[0] == 400 || st[0] == 404 || st[0] == 406 || st[0] == 415;
+                    if (unsupported) {
+                        byte[] data = fetchSmallBytes(base + href + "?kind=display", 4000, 12000, 8 * 1024 * 1024);
+                        if (data != null && data.length > 0) {
+                            String u = saveScaledThumb(dir, loF.getName(), data, 480, rot);
+                            if (!u.isEmpty()) { emitThumb(cb, href, u, true); return; }
+                        }
+                    }
+                    emitThumb(cb, href, "", true);
+                } catch (Throwable t) {
+                    emitThumb(cb, href, "", true);
+                }
             });
         }
 
-        private String doThumb(String url, String filename) {
-            File dir = new File(getCacheDir(), "thumb");
-            if (!dir.exists()) dir.mkdirs();
-            String safe = filename.replaceAll("[^A-Za-z0-9._-]", "_");
-            File out = new File(dir, safe + ".jpg");
-            if (out.exists()) return out.toURI().toString();   // 本地缓存命中
-            File tmp = new File(dir, safe + ".tmp");
-            HttpURLConnection c = null;
+        /** 读 rotate 缓存：0/90/180/270，未缓存或损坏返回 -1。 */
+        private int readRotateCache(File dir, String baseKey) {
+            File rf = new File(dir, baseKey + ".rot");
             try {
-                c = (HttpURLConnection) new URL(url).openConnection();
-                c.setConnectTimeout(4000);
-                c.setReadTimeout(60000);
-                c.setRequestProperty("Accept", "*/*");
-                c.setRequestProperty("Accept-Encoding", "");   // 官方 sendRequest：禁 gzip
-                c.setRequestProperty("User-Agent", "canon-backup/1.0");
-                int code = c.getResponseCode();
-                if (code != 200) return "";
-                InputStream in = new BufferedInputStream(c.getInputStream());
-                OutputStream fos = new BufferedOutputStream(new FileOutputStream(tmp));
-                byte[] buf = new byte[65536];
-                int n;
-                while ((n = in.read(buf)) != -1) fos.write(buf, 0, n);
-                fos.close(); in.close(); c.disconnect(); c = null;
-            } catch (Exception e) {
-                if (c != null) c.disconnect();
-                tmp.delete();
-                return "";
+                if (rf.exists() && rf.length() > 0) {
+                    String t = new String(java.nio.file.Files.readAllBytes(rf.toPath()), "UTF-8").trim();
+                    int v = Integer.parseInt(t);
+                    if (v == 0 || v == 90 || v == 180 || v == 270) return v;
+                }
+            } catch (Exception ignored) { }
+            return -1;
+        }
+
+        /** 取 rotate：先查 .rot 缓存；否则 GET ?kind=info（短超时、只试 1 次）解析 rotate，成功才写缓存。
+         *  返回 0/90/180/270；失败（相机忙/超时）返回 -1：不缓存，缩略图先按 0 出图，下次重试方向。 */
+        private int fetchRotate(String base, String href, File dir, String baseKey) {
+            int cached = readRotateCache(dir, baseKey);
+            if (cached >= 0) return cached;
+            int rot = 0;
+            boolean ok = false;
+            try {
+                // info 只是元数据：短超时 + 不重试，避免相机忙时白白占住缩略图线程 6~12 秒
+                byte[] raw = fetchSmallBytes(base + href + "?kind=info", 1500, 3000, 64 * 1024, null, 1);
+                if (raw != null && raw.length > 0) {
+                    JSONObject o = new JSONObject(new String(raw, "UTF-8"));
+                    String r = o.optString("rotate", "0").trim();
+                    if ("90".equals(r)) rot = 90;
+                    else if ("180".equals(r)) rot = 180;
+                    else if ("270".equals(r)) rot = 270;
+                    else rot = 0;
+                    ok = true;
+                }
+            } catch (Exception ignored) { ok = false; }
+            if (ok) {
+                File rf = new File(dir, baseKey + ".rot");
+                File tmp = new File(dir, baseKey + ".rot." + System.nanoTime() + ".tmp");
+                FileOutputStream fos = null;
+                try {
+                    fos = new FileOutputStream(tmp);
+                    fos.write(String.valueOf(rot).getBytes("UTF-8"));
+                    fos.close();
+                    fos = null;
+                    if (rf.exists()) rf.delete();
+                    tmp.renameTo(rf);
+                } catch (Exception ignored) {
+                } finally {
+                    if (fos != null) { try { fos.close(); } catch (Exception ignored) { } }
+                    if (tmp.exists()) { try { tmp.delete(); } catch (Exception ignored) { } }
+                }
             }
+            return ok ? rot : -1;
+        }
+
+        private void emitThumb(String cb, String href, String url, boolean fin) {
+            final String js = "try{" + cb + "(" + quote(href) + "," + quote(url) + "," + (fin ? "1" : "0") + ");}catch(e){}";
+            runOnUiThread(() -> {
+                try { webView.evaluateJavascript(js, null); } catch (Exception e) { }
+            });
+        }
+
+        private String normalizeBase(String baseUrl) {
+            String base = baseUrl == null ? "" : baseUrl.trim();
+            while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+            return base;
+        }
+
+        private String safeThumbName(String filename) {
+            String fname = (filename == null || filename.isEmpty()) ? "file" : filename;
+            return fname.replaceAll("[^A-Za-z0-9._-]", "_");
+        }
+
+        private File thumbDir() {
+            File dir = new File(getCacheDir(), "thumbs3");
+            if (!dir.exists()) dir.mkdirs();
+            return dir;
+        }
+
+        private boolean isJpeg(byte[] b) {
+            return b != null && b.length > 64 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8;
+        }
+
+        /** 原样写文件（先写临时文件再改名），用于直接缓存相机返回的小图字节，不解码不转码。 */
+        private boolean saveBytesAtomic(File dir, File out, byte[] data) {
+            File tmp = new File(dir, out.getName() + "." + System.nanoTime() + ".tmp");
+            FileOutputStream fos = null;
+            try {
+                fos = new FileOutputStream(tmp);
+                fos.write(data);
+                fos.flush();
+                fos.close();
+                fos = null;
+                if (out.exists()) out.delete();
+                return tmp.renameTo(out);
+            } catch (Exception e) {
+                return false;
+            } finally {
+                if (fos != null) { try { fos.close(); } catch (Exception ignored) { } }
+                if (tmp.exists()) { try { tmp.delete(); } catch (Exception ignored) { } }
+            }
+        }
+
+        /** 解码并按 rotate 摆正、缩放到最大边 maxDim 后保存为 JPEG，返回 file:// URL（失败返回 ""）。 */
+        private String saveScaledThumb(File dir, String name, byte[] data, int maxDim, int rotateDeg) {
+            Bitmap bm = decodeScaledThumb(data, maxDim, rotateDeg);
+            if (bm == null) return "";
+            File out = new File(dir, name);
+            File tmp = new File(dir, name + "." + System.nanoTime() + ".tmp");
+            boolean ok = false;
+            FileOutputStream fos = null;
+            try {
+                fos = new FileOutputStream(tmp);
+                ok = bm.compress(Bitmap.CompressFormat.JPEG, 86, fos);
+            } catch (Exception e) {
+                ok = false;
+            } finally {
+                try { bm.recycle(); } catch (Exception ignored) { }
+                if (fos != null) { try { fos.close(); } catch (Exception ignored) { } }
+            }
+            if (ok && tmp.length() > 0) {
+                if (out.exists()) out.delete();
+                ok = tmp.renameTo(out);
+            } else {
+                ok = false;
+            }
+            if (!ok) { try { tmp.delete(); } catch (Exception ignored) { } return ""; }
+            return out.toURI().toString();
+        }
+
+        private static void sleepQuiet(long ms) {
+            try { Thread.sleep(ms); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+        }
+
+        /**
+         * 拉取一个小 URL 的字节。相机忙（429/502/503/504）或网络异常自动重试（最多 3 次，短暂退避），
+         * 成功读完归还连接复用 keep-alive；401/403/404 等确定性失败不重试直接返回 null。
+         */
+        private byte[] fetchSmallBytes(String url, int connectMs, int readMs, int maxBytes) {
+            return fetchSmallBytes(url, connectMs, readMs, maxBytes, null);
+        }
+
+        /**
+         * 拉取一个小 URL 的字节。相机忙（429/502/503/504）或网络异常最多重试 1 次（短退避 350ms），
+         * 成功读完归还连接复用 keep-alive；401/403/404 等确定性失败不重试直接返回 null。
+         * statusOut[0] 回写最后一次 HTTP 状态码（异常为 0），用于区分「格式不支持(400/404/415)」与「相机忙(503)/异常」。
+         */
+        private byte[] fetchSmallBytes(String url, int connectMs, int readMs, int maxBytes, int[] statusOut) {
+            return fetchSmallBytes(url, connectMs, readMs, maxBytes, statusOut, 2);
+        }
+
+        /**
+         * 缩略图/元数据专用的低速通道：
+         *  - 全局冷却：任何一次请求遇相机 429/502/503/504 就设置 thumbPauseUntil，所有缩略图线程统一先等再发，
+         *    避免 4 个线程在相机忙时各自重试、越忙越发（503 风暴）；
+         *  - 最多 maxAttempts 次尝试（info 只 1 次，thumbnail 2 次），403/404 等确定性失败不重试。
+         */
+        private byte[] fetchSmallBytes(String url, int connectMs, int readMs, int maxBytes, int[] statusOut, int maxAttempts) {
+            if (statusOut != null && statusOut.length > 0) statusOut[0] = 0;
+            if (maxAttempts < 1) maxAttempts = 1;
+            for (int attempt = 0; attempt < maxAttempts; attempt++) {
+                long pause = thumbPauseUntil - System.currentTimeMillis();
+                if (pause > 0) sleepQuiet(Math.min(pause, 1500) + (long) (Math.random() * 120));
+                HttpURLConnection c = null;
+                InputStream in = null;
+                boolean keep = false;
+                try {
+                    c = openConn(url);
+                    c.setConnectTimeout(connectMs);
+                    c.setReadTimeout(readMs);
+                    c.setRequestProperty("Accept", "*/*");
+                    c.setRequestProperty("Accept-Encoding", "");   // 官方 sendRequest：禁 gzip
+                    c.setRequestProperty("User-Agent", "canon-backup/1.0");
+                    int code = c.getResponseCode();
+                    if (statusOut != null && statusOut.length > 0) statusOut[0] = code;
+                    if (code != 200) {
+                        boolean busy = (code == 429 || code == 502 || code == 503 || code == 504);
+                        if (busy) thumbPauseUntil = Math.max(thumbPauseUntil, System.currentTimeMillis() + 700);
+                        try { c.disconnect(); } catch (Exception ignored) { }
+                        c = null;
+                        if (busy && attempt < maxAttempts - 1) { sleepQuiet(500); continue; }
+                        return null;
+                    }
+                    in = new BufferedInputStream(c.getInputStream());
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream(16384);
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        bos.write(buf, 0, n);
+                        if (bos.size() > maxBytes) return null;
+                    }
+                    try { in.close(); } catch (Exception ignored) { }
+                    in = null;
+                    keep = true;   // 完整读完：不 disconnect，连接放回池里复用
+                    return bos.toByteArray();
+                } catch (Exception e) {
+                    if (attempt < maxAttempts - 1) { sleepQuiet(450); continue; }
+                    return null;
+                } finally {
+                    if (in != null) { try { in.close(); } catch (Exception ignored) { } }
+                    if (!keep && c != null) { try { c.disconnect(); } catch (Exception ignored) { } }
+                }
+            }
+            return null;
+        }
+
+        /** 解码、按 rotateDeg 顺时针旋转摆正，并缩放到最大边 maxDim 的位图（不放大小图；失败返回 null）。 */
+        private Bitmap decodeScaledThumb(byte[] data, int maxDim, int rotateDeg) {
+            Bitmap bm = null;
             try {
                 BitmapFactory.Options o = new BitmapFactory.Options();
                 o.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(tmp.getAbsolutePath(), o);
+                BitmapFactory.decodeByteArray(data, 0, data.length, o);
+                if (o.outWidth <= 0 || o.outHeight <= 0) return null;
                 int sample = 1;
-                while (o.outWidth / sample > 512 || o.outHeight / sample > 512) sample *= 2;
+                while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= maxDim) sample *= 2;
                 BitmapFactory.Options o2 = new BitmapFactory.Options();
                 o2.inSampleSize = sample;
-                Bitmap bm = BitmapFactory.decodeFile(tmp.getAbsolutePath(), o2);
-                if (bm == null) { tmp.delete(); return ""; }
-                Bitmap tb = Bitmap.createScaledBitmap(bm, 256, 256, true);
-                FileOutputStream fos = new FileOutputStream(out);
-                tb.compress(Bitmap.CompressFormat.JPEG, 80, fos);
-                fos.close();
-                if (tb != bm) bm.recycle();
-                tb.recycle();
-                tmp.delete();
-                return out.toURI().toString();
+                bm = BitmapFactory.decodeByteArray(data, 0, data.length, o2);
+                if (bm == null) return null;
+                if (rotateDeg == 90 || rotateDeg == 180 || rotateDeg == 270) {
+                    Matrix m = new Matrix();
+                    m.postRotate(rotateDeg);
+                    Bitmap rb = Bitmap.createBitmap(bm, 0, 0, bm.getWidth(), bm.getHeight(), m, true);
+                    if (rb != bm) { bm.recycle(); bm = rb; }
+                }
+                int w = bm.getWidth(), h = bm.getHeight();
+                int mx = Math.max(w, h);
+                if (mx > maxDim) {
+                    float sc = (float) maxDim / mx;
+                    Bitmap sb = Bitmap.createScaledBitmap(bm, Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc)), true);
+                    if (sb != bm) { bm.recycle(); bm = sb; }
+                }
+                return bm;
             } catch (Exception e) {
-                tmp.delete();
-                return "";
+                if (bm != null) { try { bm.recycle(); } catch (Exception ignored) { } }
+                return null;
             }
         }
 
-        /** 网络诊断：Wi-Fi / 本机 IP / 同网段 / TCP 端口 / HTTP 接口，逐项返回结果文本。 */
+        /** 网络诊断：Wi-Fi / 本机 IP / 同网段 / TCP 端口 / HTTP(S) 接口，逐项返回结果文本。 */
         @JavascriptInterface
-        public String diagnose(String ip, String port) {
+        public String diagnose(String scheme, String ip, String port) {
+            String sch = (scheme != null && "https".equalsIgnoreCase(scheme.trim())) ? "https" : "http";
             StringBuilder sb = new StringBuilder();
             try {
                 WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
@@ -1320,9 +1545,386 @@ public class MainActivity extends Activity {
                 tcp = true;
             } catch (Exception e) { /* 不通 */ }
             sb.append("\nTCP: ").append(ip).append(":").append(port).append(tcp ? " 端口可达" : " 连接超时/失败（相机未开机/不在同一网络）");
-            String http = doGet("http://" + ip + ":" + port + "/ccapi/ver140/contents", 5000);
-            sb.append("\nHTTP /contents: ").append(http);
+            String http = doGet(sch + "://" + ip + ":" + port + "/ccapi", 5000);
+            sb.append("\n").append(sch.toUpperCase(Locale.ROOT)).append(" /ccapi: ").append(http);
             return sb.toString();
+        }
+
+        // ================= 自动发现相机（SSDP + 局域网扫描） =================
+        /** 单次只允许一个发现任务在跑，避免重复触发并发扫描。 */
+        private final AtomicBoolean discovering = new AtomicBoolean(false);
+
+        /** 发现结果。 */
+        private static class FoundCam {
+            String ip = "";
+            int port = 8080;
+            String scheme = "http";
+            String name = "";
+            String model = "";
+            String via = "";
+        }
+
+        /**
+         * 自动查找当前 Wi-Fi/局域网里的佳能相机，结果通过 cb 回调（JSON 字符串）：
+         * {"ok":true,"devices":[{"ip":"192.168.1.2","port":8080,"scheme":"http","name":"...","model":"...","via":"ssdp|scan|hint"}]}
+         * 顺序：① 上次保存的 IP 直接探活（最快）→ ② 官方 UPnP/SSDP（M-SEARCH）→ ③ 同网段扫描兜底（/24）。
+         */
+        @JavascriptInterface
+        public void discoverCamera(String schemeArg, String portArg, String hintIp, String cb) {
+            apiExec.execute(() -> {
+                String r;
+                try {
+                    r = doDiscover(schemeArg, portArg, hintIp == null ? "" : hintIp.trim());
+                } catch (Exception e) {
+                    r = "{\"ok\":false,\"devices\":[],\"error\":" + quote(e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "无详情" : e.getMessage())) + "}";
+                }
+                final String js = "try{" + cb + "(" + quote(r) + ");}catch(e){}";
+                runOnUiThread(() -> { try { webView.evaluateJavascript(js, null); } catch (Exception e) { } });
+            });
+        }
+
+        private String doDiscover(String schemeArg, String portArg, String hintIp) {
+            if (!discovering.compareAndSet(false, true)) {
+                return "{\"ok\":false,\"devices\":[],\"error\":\"busy\"}";
+            }
+            try {
+                String scheme = "https".equalsIgnoreCase(schemeArg == null ? "" : schemeArg.trim()) ? "https" : "http";
+                int uiPort = 0;
+                try { uiPort = Integer.parseInt(portArg == null ? "" : portArg.trim()); } catch (Exception ignored) { }
+                if (uiPort <= 0 || uiPort > 65535) uiPort = "https".equals(scheme) ? 443 : 8080;
+
+                Map<String, FoundCam> found = new LinkedHashMap<>();
+                // ① 上次成功的 IP：直接探活，命中即秒连
+                if (isIpv4(hintIp)) {
+                    for (String[] t : targetList(scheme, uiPort)) {
+                        FoundCam d = probeHost(hintIp, t[0], parseIntSafe(t[1], 8080));
+                        if (d != null) { d.via = "hint"; found.put(d.ip + ":" + d.port, d); break; }
+                    }
+                }
+                // ② 官方 UPnP/SSDP 发现（M-SEARCH，响应里带设备描述 Location → X_accessURL）
+                if (found.isEmpty()) {
+                    try { ssdpDiscover(found); } catch (Exception ignored) { }
+                }
+                // ③ 同网段扫描兜底（相机热点/路由器 DHCP 下 /24 内逐台探测）
+                if (found.isEmpty()) {
+                    try { scanSubnet(found, scheme, uiPort); } catch (Exception ignored) { }
+                }
+                // 网段扫描线程在 latch 超时后可能仍在收尾：加锁取快照再拼 JSON，避免并发修改 HashMap / 迭代异常
+                List<FoundCam> devices;
+                synchronized (found) { devices = new ArrayList<>(found.values()); }
+                StringBuilder sb = new StringBuilder("{\"ok\":true,\"devices\":[");
+                boolean first = true;
+                for (FoundCam d : devices) {
+                    if (!first) sb.append(",");
+                    first = false;
+                    sb.append("{\"ip\":").append(quote(d.ip))
+                            .append(",\"port\":").append(d.port)
+                            .append(",\"scheme\":").append(quote(d.scheme))
+                            .append(",\"name\":").append(quote(d.name == null ? "" : d.name))
+                            .append(",\"model\":").append(quote(d.model == null ? "" : d.model))
+                            .append(",\"via\":").append(quote(d.via == null ? "" : d.via)).append("}");
+                }
+                sb.append("]}");
+                return sb.toString();
+            } finally {
+                discovering.set(false);
+            }
+        }
+
+        private static boolean isIpv4(String s) {
+            if (s == null) return false;
+            String[] p = s.trim().split("\\.");
+            if (p.length != 4) return false;
+            for (String x : p) {
+                try { int v = Integer.parseInt(x); if (v < 0 || v > 255) return false; }
+                catch (NumberFormatException e) { return false; }
+            }
+            return true;
+        }
+
+        private static int parseIntSafe(String s, int def) {
+            try { return Integer.parseInt(s.trim()); } catch (Exception e) { return def; }
+        }
+
+        /** 探测目标列表：用户所选 (协议,端口) + 该协议的标准默认端口互补。 */
+        private static List<String[]> targetList(String scheme, int port) {
+            List<String[]> list = new ArrayList<>();
+            list.add(new String[]{scheme, String.valueOf(port)});
+            if ("https".equals(scheme)) {
+                if (port != 8080) list.add(new String[]{"http", "8080"});
+                if (port != 443) list.add(new String[]{"https", "443"});
+            } else {
+                if (port != 8080) list.add(new String[]{"http", "8080"});
+                if (port != 443) list.add(new String[]{"https", "443"});
+            }
+            return list;
+        }
+
+        /** 官方 UPnP/SSDP 发现（M-SEARCH → Location 设备描述 XML → X_accessURL）。 */
+        private void ssdpDiscover(Map<String, FoundCam> found) {
+            WifiManager.MulticastLock lock = null;
+            DatagramSocket sock = null;
+            try {
+                try {
+                    WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                    if (wm != null) {
+                        lock = wm.createMulticastLock("canon-ssdp");
+                        lock.setReferenceCounted(false);
+                        lock.acquire();
+                    }
+                } catch (Exception ignored) { }
+                sock = new DatagramSocket();
+                sock.setSoTimeout(300);
+                String msg = "M-SEARCH * HTTP/1.1\r\n"
+                        + "HOST: 239.255.255.250:1900\r\n"
+                        + "MAN: \"ssdp:discover\"\r\n"
+                        + "MX: 2\r\n"
+                        + "ST: urn:schemas-canon-com:service:ICPO-CameraControlAPIService:1\r\n\r\n";
+                byte[] data = msg.getBytes("UTF-8");
+                InetAddress mc = InetAddress.getByName("239.255.255.250");
+                for (int i = 0; i < 2; i++) {
+                    sock.send(new DatagramPacket(data, data.length, mc, 1900));
+                    try { Thread.sleep(120); } catch (InterruptedException ignored) { }
+                }
+                long deadline = System.currentTimeMillis() + 2500;
+                long firstFound = 0;
+                while (System.currentTimeMillis() < deadline) {
+                    // 已收到应答：再等 0.5s 收齐网络里的多台相机后提前结束（单台相机时发现更快）
+                    if (firstFound > 0 && System.currentTimeMillis() - firstFound > 500) break;
+                    byte[] buf = new byte[4096];
+                    DatagramPacket p = new DatagramPacket(buf, buf.length);
+                    try { sock.receive(p); } catch (SocketTimeoutException te) { continue; }
+                    String resp = new String(p.getData(), 0, p.getLength(), "UTF-8");
+                    String loc = headerValue(resp, "LOCATION");
+                    if (loc == null || loc.length() == 0) continue;
+                    FoundCam d = fetchDeviceDesc(loc);
+                    if (d == null || d.ip.length() == 0) {
+                        try {
+                            URL lu = new URL(loc);
+                            d = new FoundCam();
+                            d.ip = lu.getHost();
+                            d.port = lu.getPort() > 0 ? lu.getPort() : 8080;
+                            d.scheme = "http";
+                        } catch (Exception e) { continue; }
+                    }
+                    d.via = "ssdp";
+                    found.put(d.ip + ":" + d.port, d);
+                    if (firstFound == 0) firstFound = System.currentTimeMillis();
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (sock != null) { try { sock.close(); } catch (Exception ignored) { } }
+                if (lock != null) { try { lock.release(); } catch (Exception ignored) { } }
+            }
+        }
+
+        private static String headerValue(String resp, String key) {
+            if (resp == null) return null;
+            for (String line : resp.split("\r?\n")) {
+                int i = line.indexOf(':');
+                if (i > 0 && line.substring(0, i).trim().equalsIgnoreCase(key)) return line.substring(i + 1).trim();
+            }
+            return null;
+        }
+
+        /** 拉取 SSDP 响应里的设备描述 XML，解析 X_accessURL（CCAPI 根地址）与名称。 */
+        private FoundCam fetchDeviceDesc(String location) {
+            HttpURLConnection c = null;
+            try {
+                c = openConn(location);
+                c.setConnectTimeout(1500);
+                c.setReadTimeout(2000);
+                c.setRequestProperty("Accept", "*/*");
+                c.setRequestProperty("Accept-Encoding", "");
+                int code = c.getResponseCode();
+                if (code != 200) return null;
+                InputStream in = c.getInputStream();
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    bos.write(buf, 0, n);
+                    if (bos.size() > 131072) break;
+                }
+                in.close();
+                String xml = bos.toString("UTF-8");
+                String access = xmlTag(xml, "X_accessURL");
+                FoundCam d = new FoundCam();
+                d.name = xmlTag(xml, "friendlyName");
+                if (d.name == null || d.name.length() == 0) d.name = xmlTag(xml, "modelName");
+                d.model = xmlTag(xml, "modelName");
+                if (access != null && access.length() > 0) {
+                    URL au = new URL(access.trim());
+                    d.ip = au.getHost();
+                    d.scheme = "https".equalsIgnoreCase(au.getProtocol()) ? "https" : "http";
+                    d.port = au.getPort() > 0 ? au.getPort() : ("https".equals(d.scheme) ? 443 : 80);
+                } else {
+                    URL lu = new URL(location);
+                    d.ip = lu.getHost();
+                    d.port = 8080;
+                    d.scheme = "http";
+                }
+                return d;
+            } catch (Exception e) {
+                return null;
+            } finally {
+                if (c != null) { try { c.disconnect(); } catch (Exception ignored) { } }
+            }
+        }
+
+        /** 从 XML 文本取标签值：兼容命名空间前缀（ns:X_accessURL）、属性与换行。 */
+        private static String xmlTag(String xml, String tag) {
+            if (xml == null || tag == null) return null;
+            try {
+                Pattern p = Pattern.compile("(?is)<(?:[\\w.-]+:)?" + tag + "[^>]*>\\s*(.*?)\\s*</");
+                Matcher m = p.matcher(xml);
+                if (m.find()) {
+                    String v = m.group(1).replace("\\_", "_").trim();
+                    if (v.length() > 0) return v;
+                }
+            } catch (Exception ignored) { }
+            return null;
+        }
+
+        /** 同网段扫描：对本机所在 /24 的 1~254 并发探测（网关优先），命中佳能 CCAPI 即返回。
+         *  按「探测目标（协议+端口）」分批：先用 UI 当前选择的协议/端口扫一轮全部主机（绝大多数情况一轮命中），
+         *  未命中再用互补的默认端口重扫，避免每台主机都逐个端口试导致扫描时间成倍放大。 */
+        private void scanSubnet(final Map<String, FoundCam> found, final String scheme, final int uiPort) {
+            final List<String> hosts = candidateHosts();
+            final List<String[]> targets = targetList(scheme, uiPort);
+            final ExecutorService pool = Executors.newFixedThreadPool(48);
+            try {
+                for (String[] t : targets) {
+                    if (!found.isEmpty()) break;
+                    final String ts = t[0];
+                    final int tp = parseIntSafe(t[1], 8080);
+                    final CountDownLatch latch = new CountDownLatch(hosts.size());
+                    for (final String ip : hosts) {
+                        pool.execute(() -> {
+                            try {
+                                if (!found.isEmpty()) return;
+                                FoundCam d = probeHost(ip, ts, tp);
+                                if (d != null) {
+                                    synchronized (found) {
+                                        if (found.isEmpty()) found.put(d.ip + ":" + d.port, d);
+                                    }
+                                }
+                            } finally {
+                                latch.countDown();
+                            }
+                        });
+                    }
+                    try { latch.await(8, TimeUnit.SECONDS); } catch (InterruptedException ie) { break; }
+                }
+            } finally {
+                pool.shutdownNow();
+            }
+        }
+
+        private List<String> candidateHosts() {
+            LinkedHashSet<String> set = new LinkedHashSet<>();
+            // 优先：网关（相机开热点时相机通常就是网关）
+            try {
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (wm != null) {
+                    android.net.DhcpInfo di = wm.getDhcpInfo();
+                    if (di != null) {
+                        String gw = intToIp(di.gateway);
+                        if (isIpv4(gw) && !gw.startsWith("0.")) set.add(gw);
+                    }
+                }
+            } catch (Exception ignored) { }
+            List<String> prefixes = new ArrayList<>();
+            List<String> selfIps = new ArrayList<>();
+            try {
+                for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                    if (!ni.isUp() || ni.isLoopback()) continue;
+                    for (InetAddress ia : Collections.list(ni.getInetAddresses())) {
+                        if (!(ia instanceof Inet4Address) || ia.isLoopbackAddress()) continue;
+                        String ip = ia.getHostAddress();
+                        if (ip == null || !isIpv4(ip)) continue;
+                        selfIps.add(ip);
+                        String p = ip.substring(0, ip.lastIndexOf('.'));
+                        if (!prefixes.contains(p)) prefixes.add(p);
+                    }
+                }
+            } catch (Exception ignored) { }
+            if (prefixes.isEmpty()) prefixes.add("192.168.1");
+            for (String p : prefixes) {
+                for (int i = 1; i <= 254; i++) {
+                    String ip = p + "." + i;
+                    if (selfIps.contains(ip)) continue;
+                    set.add(ip);
+                }
+            }
+            return new ArrayList<>(set);
+        }
+
+        private static String intToIp(int i) {
+            return (i & 0xff) + "." + ((i >> 8) & 0xff) + "." + ((i >> 16) & 0xff) + "." + ((i >> 24) & 0xff);
+        }
+
+        /** 探测单台主机：TCP 端口通 → HTTP(S) 验证是否佳能 CCAPI。 */
+        private FoundCam probeHost(String ip, String scheme, int port) {
+            Socket s = null;
+            try {
+                s = new Socket();
+                s.connect(new InetSocketAddress(ip, port), 300);
+                if (!s.isConnected()) return null;
+            } catch (Exception e) {
+                return null;
+            } finally {
+                if (s != null) { try { s.close(); } catch (Exception ignored) { } }
+            }
+            String base = scheme + "://" + ip + ":" + port;
+            // 官方能力清单优先（AVF 机型只有 topurlfordev；非 AVF 用 /ccapi）；再兜底探测已知 contents 端
+            for (String path : new String[]{"/ccapi/ver100/topurlfordev", "/ccapi/ver140/contents", "/ccapi"}) {
+                String body = httpProbe(base + path);
+                if (body != null) {
+                    FoundCam d = new FoundCam();
+                    d.ip = ip;
+                    d.port = port;
+                    d.scheme = scheme;
+                    d.via = "scan";
+                    d.name = "Canon 相机";
+                    d.model = "";
+                    return d;
+                }
+            }
+            return null;
+        }
+
+        /** 探测 URL 是否像佳能 CCAPI：200 且响应体是含 ver/path/url 的 JSON 对象，或 401/403（开了 Digest 鉴权也是相机）。 */
+        private String httpProbe(String url) {
+            HttpURLConnection c = null;
+            try {
+                c = openConn(url);
+                c.setConnectTimeout(700);
+                c.setReadTimeout(1000);
+                c.setRequestProperty("Accept", "application/json");
+                c.setRequestProperty("Accept-Encoding", "");
+                c.setRequestProperty("User-Agent", "canon-backup/1.0");
+                int code = c.getResponseCode();
+                if (code == 401 || code == 403) return "";
+                if (code != 200) return null;
+                InputStream in = c.getInputStream();
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n, tot = 0;
+                while ((n = in.read(buf)) != -1) {
+                    bos.write(buf, 0, n);
+                    tot += n;
+                    if (tot > 65536) break;
+                }
+                in.close();
+                String body = bos.toString("UTF-8").trim();
+                if (body.startsWith("{") && (body.contains("\"ver") || body.contains("\"path\"") || body.contains("\"url\""))) return body;
+                return null;
+            } catch (Exception e) {
+                return null;
+            } finally {
+                if (c != null) { try { c.disconnect(); } catch (Exception ignored) { } }
+            }
         }
 
         /** 复制文本到剪贴板（供"复制日志"使用）。 */
@@ -1388,9 +1990,29 @@ public class MainActivity extends Activity {
             } catch (Exception e) { /* 忽略：通知失败不影响备份 */ }
         }
 
+        /** 拼成合法的 JS 字符串字面量 / JSON 字符串：转义控制字符与行分隔符（U+2028/2029），
+         *  防止文件名、相机错误信息里的特殊字符截断回调脚本或让 JSON.parse 失败。 */
         private String quote(String s) {
             if (s == null) s = "";
-            return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "") + "\"";
+            StringBuilder sb = new StringBuilder(s.length() + 16);
+            sb.append('"');
+            for (int i = 0; i < s.length(); i++) {
+                char c = s.charAt(i);
+                switch (c) {
+                    case '\\': sb.append("\\\\"); break;
+                    case '"': sb.append("\\\""); break;
+                    case '\n': sb.append("\\n"); break;
+                    case '\r': sb.append("\\r"); break;
+                    case '\t': sb.append("\\t"); break;
+                    case '\b': sb.append("\\b"); break;
+                    case '\f': sb.append("\\f"); break;
+                    default:
+                        if (c < 0x20 || c == 0x2028 || c == 0x2029) sb.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+                        else sb.append(c);
+                }
+            }
+            sb.append('"');
+            return sb.toString();
         }
     }
 }

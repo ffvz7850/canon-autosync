@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <!-- 网络诊断：读取 Wi-Fi 连接信息与网段 -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- 自动发现相机：SSDP 组播收发（M-SEARCH 发现局域网内佳能相机） -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- 后台备份保持：退到后台/锁屏继续备份 -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

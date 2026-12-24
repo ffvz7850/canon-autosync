@@ -2,1525 +2,2649 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F7F8FA">
-<title>佳能备份</title>
+<title>佳能备份 · 手机版</title>
 <style>
-:root{
-  --bg:#F7F8FA; --card:#FFFFFF; --line:#E9ECF0;
-  --txt:#1F2937; --sub:#8A94A6; --accent:#1A73E8;
-  --ok:#2E9E5B; --err:#D93B3B; --warn:#E8A020;
-  --radius:14px; --shadow:0 2px 12px rgba(15,23,42,.06);
-}
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{font-size:16px}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--txt);padding-bottom:env(safe-area-inset-bottom);min-height:100vh}
-button{font-family:inherit;border:none;background:none;cursor:pointer;color:inherit}
-input,select{font-family:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff;color:var(--txt);outline:none;width:100%}
-input:focus,select:focus{border-color:var(--accent)}
-img{display:block}
-.hidden{display:none!important}
-/* ===== 顶栏 ===== */
-header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;display:flex;align-items:center;gap:10px}
-.logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#1A73E8,#0D47A1);color:#fff;font-size:19px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;letter-spacing:1px}
-header h1{font-size:18px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#headStatus{font-size:11px;color:var(--sub);font-weight:400;display:block;margin-top:1px}
-.hbtn{width:34px;height:34px;border-radius:9px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.hbtn svg{width:18px;height:18px;stroke:var(--txt)}
-.hbtn.on{background:#E8F0FE;border-color:var(--accent)}
-.hbtn.on svg{stroke:var(--accent)}
-/* ===== 主按钮 ===== */
-.hero{padding:6px 16px 10px;display:flex;flex-direction:column;gap:9px}
-.btn-primary{width:100%;padding:15px;border-radius:var(--radius);background:linear-gradient(135deg,#1A73E8,#0D47A1);color:#fff;font-size:16px;font-weight:700;letter-spacing:2px;box-shadow:0 4px 14px rgba(26,115,232,.28);display:flex;align-items:center;justify-content:center;gap:8px}
-.btn-primary:disabled{opacity:.55;box-shadow:none}
-.btn-primary svg{width:18px;height:18px;stroke:#fff}
-.btn-row{display:flex;gap:8px}
-.btn-sm{flex:1;padding:11px 0;border-radius:11px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:5px}
-.btn-sm svg{width:15px;height:15px;stroke:var(--txt)}
-.btn-sm.ctl{flex:0 0 auto;padding:11px 14px}
-.btn-sm.on{background:#E8F0FE;border-color:var(--accent);color:var(--accent)}
-.btn-sm.on svg{stroke:var(--accent)}
-.btn-sm.danger{color:var(--err)}
-/* ===== 设置卡片 ===== */
-.card{margin:0 16px 12px;background:var(--card);border-radius:var(--radius);border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden}
-.card>div{padding:12px 14px;border-bottom:1px solid var(--line)}
-.card>div:last-child{border-bottom:none}
-.c-title{font-size:13px;font-weight:700;margin-bottom:8px;color:var(--txt)}
-.row{display:flex;align-items:center;gap:10px}
-.row label{font-size:14px;flex:1;color:var(--txt)}
-.row .hint{display:block;font-size:11px;color:var(--sub);margin-top:2px}
-.inp{flex:0 0 auto;width:110px;text-align:center}
-/* 开关 */
-.sw{position:relative;width:44px;min-width:44px;height:24px;border-radius:12px;background:#D5DAE1;transition:background .2s;display:inline-block}
-.sw.on{background:var(--accent)}
-.sw .knob{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s}
-.sw.on .knob{left:22px}
-.hidden-input{position:absolute;opacity:0;pointer-events:none}
-/* ===== 文件区 ===== */
-#secFiles{display:none}
-.toolbar{padding:6px 16px 8px;display:flex;align-items:center;gap:8px}
-.toolbar .cnt{font-size:12px;color:var(--sub);flex:1}
-.searchbox{position:relative;flex:0 0 auto;width:42px;height:34px}
-.searchbox.open{width:100%}
-.searchbox input{position:absolute;inset:0;padding-right:32px;opacity:0;transition:opacity .2s;border-radius:10px}
-.searchbox.open input{opacity:1}
-.searchbox button{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;display:flex;align-items:center;justify-content:center}
-.searchbox button svg{width:16px;height:16px;stroke:var(--txt)}
-.tabs{display:flex;gap:8px;padding:4px 16px 10px}
-.tabs button{flex:1;padding:7px 0;border-radius:9px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--sub)}
-.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-/* 排序条 */
-#sortbar{display:flex;gap:6px;padding:2px 16px 10px}
-#sortbar button{flex:0 0 auto;padding:5px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--sub)}
-#sortbar button.on{color:var(--accent);border-color:var(--accent);background:#E8F0FE}
-#list{padding:0 16px 12px}
-.lrow{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #F0F2F5;cursor:pointer}
-.lrow:last-child{border-bottom:none}
-.lrow .ico{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.lrow .ico svg{width:20px;height:20px;stroke:#fff;fill:none}
-.lrow .ico.photo{background:linear-gradient(135deg,#34A853,#1B7A3B)}
-.lrow .ico.video{background:linear-gradient(135deg,#EA4335,#B31412)}
-.lrow .ico.raw{background:linear-gradient(135deg,#7B1FA2,#4A148C)}
-.lrow .ico.file{background:linear-gradient(135deg,#8A94A6,#5C6570)}
-.lrow .info{flex:1;min-width:0}
-.lrow .nm{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lrow .meta{display:flex;gap:8px;font-size:11px;color:var(--sub);margin-top:3px}
-.lrow .st{margin-left:auto}
-.lrow .st.done{color:var(--ok)}
-.lrow .st.sel{color:var(--accent)}
-.lrow.backed .nm{color:#B0B8C4}
-.lrow.backed .ico{filter:grayscale(.7);opacity:.6}
-.lrow .act{display:flex;align-items:center;gap:6px;flex-shrink:0}
-.lrow .eye{width:28px;height:28px;border-radius:7px;background:#F1F3F6;display:flex;align-items:center;justify-content:center}
-.lrow .eye svg{width:14px;height:14px;stroke:var(--sub)}
-.lrow .chk{width:20px;height:20px;border-radius:6px;border:2px solid #C9CFD9;display:flex;align-items:center;justify-content:center}
-.lrow .chk svg{width:12px;height:12px;stroke:#fff;display:none}
-.lrow.sel .chk{background:var(--accent);border-color:var(--accent)}
-.lrow.sel .chk svg{display:block}
-.lrow.backed .chk{display:none}
-.more{display:none;width:100%;padding:12px;color:var(--accent);font-size:13px;font-weight:600;text-align:center}
-.more.show{display:block}
-.empty{padding:48px 20px;text-align:center;color:var(--sub);font-size:14px;line-height:1.8}
-/* 日期分组头 */
-.ghead{display:flex;align-items:center;gap:8px;padding:10px 2px 6px;font-size:13px;font-weight:700;color:var(--sub);cursor:pointer}
-.ghead::before{content:"";width:3px;height:14px;border-radius:2px;background:var(--accent)}
-.ghead .gcnt{font-size:11px;font-weight:400}
-.ghead .garr{margin-left:auto;font-size:11px;color:var(--sub)}
-/* ===== 查看器 ===== */
-#viewer{position:fixed;inset:0;background:#000;z-index:100;display:none;flex-direction:column}
-#viewer.show{display:flex}
-.view-top{display:flex;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 8px;gap:8px}
-.view-top .vname{flex:1;color:#fff;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.view-top button{width:36px;height:36px;border-radius:9px;background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center}
-.view-top button svg{width:18px;height:18px;stroke:#fff}
-.view-body{flex:1;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden}
-.view-body img{max-width:100%;max-height:100%;object-fit:contain}
-.view-body video{max-width:100%;max-height:100%}
-.view-nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:60px;background:rgba(255,255,255,.1);color:#fff;font-size:22px;display:none;align-items:center;justify-content:center;border-radius:8px}
-.view-nav.left{left:8px}.view-nav.right{right:8px}
-#viewer.show .view-nav{display:flex}
-/* ===== 底部按钮 ===== */
-.footer{padding:10px 16px calc(env(safe-area-inset-bottom) + 12px);display:flex;flex-direction:column;gap:8px}
-.footer .btn-primary{position:relative}
-#btnAll{background:var(--card);color:var(--accent);border:1px solid var(--accent);box-shadow:none;letter-spacing:0;font-size:14px}
-/* ===== 弹层 ===== */
-.mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:none}
-.mask.show{display:block}
-.sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;z-index:70;padding:14px 16px calc(env(safe-area-inset-bottom) + 16px);transform:translateY(100%);transition:transform .25s;max-height:78vh;overflow-y:auto}
-.sheet.show{transform:translateY(0)}
-.sheet .stitle{font-size:15px;font-weight:700;margin-bottom:12px;display:flex;align-items:center}
-.sheet .stitle .x{margin-left:auto;width:28px;height:28px;border-radius:7px;background:#F1F3F6;display:flex;align-items:center;justify-content:center;font-size:15px}
-/* 结果弹窗 */
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:80;display:none;align-items:center;justify-content:center;padding:24px}
-.modal.show{display:flex}
-.modal .box{background:#fff;border-radius:16px;width:100%;max-width:340px;overflow:hidden}
-.modal .mhead{padding:16px;text-align:center;font-size:16px;font-weight:700}
-.modal .mbody{padding:0 16px;max-height:40vh;overflow-y:auto}
-.ritem{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid #F0F2F5;font-size:13px;align-items:flex-start}
-.ritem .rname{flex:0 0 auto;max-width:48%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}
-.ritem .rerr{color:var(--err);word-break:break-all}
-.modal .mfoot{padding:14px 16px;display:flex;gap:8px}
-.modal .mfoot button{flex:1;padding:11px 0;border-radius:10px;font-size:14px;font-weight:600}
-.modal .btn-ok{background:var(--accent);color:#fff}
-.modal .btn-cancel{background:#F1F3F6;color:var(--txt)}
-/* ===== 下载面板 ===== */
-#dlPanel{position:fixed;left:0;right:0;bottom:0;z-index:65;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.12);display:none;flex-direction:column;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);max-height:52vh}
-.dl-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.dl-head .t{font-size:14px;font-weight:700;flex:1}
-.dl-head button{width:26px;height:26px;border-radius:7px;background:#F1F3F6;font-size:12px;display:flex;align-items:center;justify-content:center}
-#pBarWrap{height:6px;background:#F1F3F6;border-radius:3px;overflow:hidden;margin-bottom:8px}
-#pBar{height:100%;width:0%;background:linear-gradient(90deg,#1A73E8,#4CAF50);border-radius:3px;transition:width .3s}
-.dl-info{font-size:12px;color:var(--sub);margin-bottom:6px}
-#pNum{font-weight:600;color:var(--txt)}
-#pName{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-#dlList{overflow-y:auto;flex:1;min-height:0}
-.dlitem{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #F5F6F8;font-size:12px;align-items:center}
-.dlitem .dn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dlitem .ds{flex:0 0 auto;font-size:11px}
-.ds.wait{color:var(--sub)}.ds.dl{color:var(--accent)}.ds.ok{color:var(--ok)}.ds.fail{color:var(--err)}
-.dl-actions{display:flex;gap:8px;margin-top:8px}
-.dl-actions button{flex:1;padding:9px 0;border-radius:9px;font-size:13px;font-weight:600;background:#F1F3F6}
-.dl-actions .stop{color:var(--err)}
-/* FAB */
-#btnDlFab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 20px);width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#1A73E8,#0D47A1);color:#fff;display:none;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(26,115,232,.4);z-index:55}
-#btnDlFab svg{width:22px;height:22px;stroke:#fff}
-#dlFabBadge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:var(--err);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
-/* ===== 日志 ===== */
-#logBox{margin:4px 16px 14px;padding:12px;background:#0F172A;border-radius:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;line-height:1.7;color:#CBD5E1;max-height:190px;overflow-y:auto;white-space:pre-wrap;word-break:break-all}
-#logBox .ok{color:#4ADE80}#logBox .err{color:#F87171}#logBox .warn{color:#FBBF24}
-/* ===== 横幅 ===== */
-#bgBanner{display:none;align-items:center;gap:8px;margin:0 16px 10px;padding:10px 12px;background:#FFF8E1;border:1px solid #FFE082;border-radius:12px;font-size:12px;color:#7A5C00}
-#bgBanner b{flex:1}
-#bgBanner button{padding:6px 12px;border-radius:8px;background:#F57F17;color:#fff;font-size:12px;font-weight:600}
-#bgBanner .x{color:#9A7A2D;font-size:14px}
+  :root {
+    /* 豆包蓝 · 清爽浅色主题 */
+    --bg: #F7F8FA; --panel: #FFFFFF; --panel2: #F2F3F5; --line: #E5E6EB;
+    --txt: #1F2329; --sub: #646A73; --dim: #8F959E;
+    --accent: #3370FF; --accentSoft: #EAF1FF; --accentTxt: #4A7DFF;
+    --violet: #7A5CA8; --violetSoft: #F2EEFA;
+    --amber: #E8930C; --amberSoft: #FFF7E6;
+    --danger: #E5484D; --ok: #30A46C;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(31,35,41,.04), 0 4px 14px rgba(31,35,41,.05);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--txt);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex; flex-direction: column; max-width: 640px; margin: 0 auto;
+    min-height: 100dvh;
+  }
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 14px 16px calc(10px + env(safe-area-inset-top));
+    background: rgba(255,255,255,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10;
+  }
+  header .dot { width: 10px; height: 10px; border-radius: 50%; background: #C9CDD4; flex: none; transition: background .3s; }
+  header .dot.on { background: var(--ok); box-shadow: 0 0 8px rgba(48,164,108,.45); }
+  header .dot.err { background: var(--danger); box-shadow: 0 0 8px rgba(229,72,77,.45); }
+  header h1 { font-size: 17px; font-weight: 700; flex: 1; letter-spacing: .5px; color: var(--txt); }
+  header .sub { font-size: 12px; color: var(--sub); }
+  main { flex: 1; padding: 14px 14px 90px; overflow-y: auto; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  h2 { font-size: 12px; color: var(--sub); font-weight: 700; letter-spacing: 1px; margin-bottom: 7px; display: flex; align-items: center; gap: 6px; }
+  h2 svg { width: 14px; height: 14px; stroke: var(--sub); }
+  /* 设置区分组：组标题 + 紧凑行，整体更矮、参数更规整 */
+  .setgrp { border-top: 1px solid var(--line); padding-top: 7px; margin-top: 7px; }
+  .setgrp:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+  .setgrp-t { font-size: 10.5px; font-weight: 700; color: var(--dim); letter-spacing: .8px; margin: 0 0 5px; line-height: 1.2; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 5px; }
+  .row:last-child { margin-bottom: 0; }
+  .row label { font-size: 12px; color: var(--sub); width: 62px; flex: none; }
+/* 设置区双栏统一：label 占满剩余可收缩，右侧 select 占满、输入/按钮固定 78px */
+.row.flex2 label { width: auto; flex: 1; min-width: 0; color: var(--txt); line-height: 1.28; font-size: 12.5px; }
+.row.flex2 label .ltip { display: block; font-size: 10px; color: var(--dim); line-height: 1.2; margin-top: 1px; }
+.row.flex2 select { flex: 1; min-width: 0; padding: 5px 7px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--txt); font-size: 12px; box-sizing: border-box; }
+.row.flex2 input[type=number] { flex: none; width: 78px; min-width: 78px; padding: 5px 7px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--txt); font-size: 12px; box-sizing: border-box; }
+.row.flex2 .ctl { flex: none; width: 78px; min-width: 78px; box-sizing: border-box; }
+.sgrid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sgrid2 .srow { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sgrid2 .srow label { font-size: 12px; color: var(--sub); flex: none; }
+.sgrid2 .srow input, .sgrid2 .srow select { flex: 1; min-width: 0; width: auto; padding: 6px 8px; font-size: 12.5px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); color: var(--txt); }
+  /* ===== 自定义开关（input 隐藏，滑块独立绘制，避免原生残留双点） ===== */
+  .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: none; cursor: pointer; }
+  .switch input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+  .switch .sw { position: absolute; inset: 0; border-radius: 11px; background: #C9CDD4; }
+  .switch .knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.22); }
+  .switch .sw.on { background: var(--accentSoft); }
+  .switch .sw.on .knob { background: var(--accent); left: 20px; }
+  input[type=text], input[type=number] {
+    flex: 1; background: var(--panel2); border: 1px solid var(--line); color: var(--txt);
+    border-radius: 9px; padding: 7px 10px; font-size: 13px; outline: none; width: 100%;
+  }
+  #secSetup { padding: 10px 11px; }
+  #secSetup .btn-primary { padding: 8px 12px; font-size: 13px; border-radius: 10px; }
+  #secSetup .btn-sm { padding: 5px 8px; font-size: 11.5px; border-radius: 8px; }
+  #secSetup .hint { font-size: 11px; line-height: 1.55; margin-top: 6px; }
+  input:focus { border-color: var(--accent); }
+  button {
+    border: none; border-radius: 10px; padding: 9px 12px; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: opacity .15s, transform .05s;
+  }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .45; }
+  .btn-primary { background: var(--accentSoft); color: var(--accentTxt); border: 1px solid rgba(51,112,255,.16); width: 100%; }
+  .btn-ghost { background: var(--panel2); color: var(--txt); border: 1px solid var(--line); }
+  .btn-danger { background: #FDEBEC; color: var(--danger); border: 1px solid rgba(229,72,77,.3); }
+  .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 9px; }
+  .mode-btn { background: var(--panel2); color: var(--sub); border: 1px solid var(--line); }
+  .mode-btn.on { background: var(--accentSoft); color: var(--accentTxt); border-color: var(--accent); }
+  .hint { font-size: 12px; color: var(--sub); line-height: 1.6; margin-top: 10px; }
+  #foundBox { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 10px; }
+  #foundBox .ftip { font-size: 12px; color: var(--sub); flex-basis: 100%; line-height: 1.5; }
+  .fchip { background: var(--accentSoft); color: var(--accentTxt); border: 1px solid rgba(51,112,255,.22); font-size: 12px; padding: 6px 10px; border-radius: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 后台保活引导横幅 */
+  .banner { display: none; align-items: center; gap: 8px; margin-bottom: 10px; padding: 9px 12px; border-radius: 12px; background: var(--accentSoft); border: 1px solid rgba(51,112,255,.22); font-size: 12px; color: var(--accentTxt); }
+  .banner .bx { flex: 1; min-width: 0; }
+  .hint b { color: var(--txt); font-weight: 600; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; }
+  .toolbar .count { font-size: 13px; color: var(--sub); flex: 1; }
+  .toolbar .count b { color: var(--accentTxt); }
+  .more { display: none; text-align: center; padding: 12px 0; font-size: 12px; color: var(--sub); }
+  .more.show { display: block; }
+  #viewVid { flex: 1; width: 100%; object-fit: contain; background: #000; }
+  .empty { text-align: center; color: var(--sub); font-size: 13px; padding: 40px 10px; line-height: 1.8; }
+  .bar { height: 7px; background: var(--panel2); border-radius: 4px; overflow: hidden; margin: 8px 0 4px; }
+  .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #4D8DFF, #3370FF); border-radius: 4px; transition: width .2s; position: relative; overflow: hidden; }
+  .bar > div::after { content: ''; position: absolute; top: 0; left: -35%; width: 35%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.38), transparent);
+    animation: barFlow 1.8s linear infinite; }
+  @keyframes barFlow { from { transform: translateX(0); } to { transform: translateX(400%); } }
+  .ptext { font-size: 12px; color: var(--sub); display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+  .ptext b { color: var(--txt); }
+  .ptext #pName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ptext #pNum { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log { font-size: 12px; color: var(--sub); line-height: 1.7; max-height: 110px; overflow-y: auto; }
+  details.fold { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  details.fold summary { padding: 10px 12px; font-size: 13px; color: var(--sub); cursor: pointer; user-select: none; list-style: none; }
+  details.fold summary::-webkit-details-marker { display: none; }
+  details.fold summary::before { content: '›'; display: inline-block; margin-right: 6px; font-weight: 700; transition: transform .22s; }
+  details.fold[open] summary::before { transform: rotate(90deg); }
+  details.fold[open] summary { border-bottom: 1px solid var(--line); }
+  details.fold .hint, details.fold .log { padding: 10px 12px; margin: 0; }
+  .log .err { color: var(--danger); }
+  .log .ok { color: var(--ok); }
+  .log .evt { color: var(--accentTxt); }   /* 事件轮询状态日志（EVT 前缀） */
+.dlpanel { position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%); width: calc(100% - 24px); max-width: 420px; max-height: 55vh; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 34px rgba(0,0,0,.25); z-index: 56; display: flex; flex-direction: column; overflow: hidden; }
+.dlhead { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; color: var(--txt); }
+.dlfoot { display: flex; align-items: center; gap: 8px; padding: 0 12px 8px; font-size: 13px; }
+.dlfoot .btn-sm { white-space: nowrap; }
+.dllist { overflow: auto; padding: 6px 10px; }
+.dlitem { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 2px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.dlitem .dn { color: var(--txt); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlitem .ds { flex: none; font-size: 11px; }
+.dlitem .ds.wait { color: var(--sub); }
+.dlitem .ds.dl { color: var(--accentTxt); }
+.dlitem .ds.ok { color: var(--ok, #30A46C); }
+.dlitem .ds.fail { color: var(--danger); }
+
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 120px; background: rgba(28,27,31,.92); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 13px; z-index: 99; display: none; max-width: 86%; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+  #viewer { position: fixed; inset: 0; background: rgba(0,0,0,.96); z-index: 80; display: none; flex-direction: column; }
+  #viewer.show { display: flex; }
+  #viewer img { flex: 1; object-fit: contain; width: 100%; }
+  #viewer .vbar { display: flex; align-items: center; padding: 12px 14px; gap: 10px; background: rgba(20,20,20,.92); }
+  #viewer .vbar span { flex: 1; font-size: 13px; color: #D8D8D2; word-break: break-all; }
+  /* ===== 小特效 ===== */
+  @keyframes dotPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(48,164,108,.32); } 50% { box-shadow: 0 0 0 7px rgba(48,164,108,0); } }
+  @keyframes dotPulseErr { 0%,100% { box-shadow: 0 0 0 0 rgba(229,72,77,.32); } 50% { box-shadow: 0 0 0 7px rgba(229,72,77,0); } }
+  header .dot.on { animation: dotPulse 2s ease-out infinite; }
+  header .dot.err { animation: dotPulseErr 2s ease-out infinite; }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+  #toast { animation: toastIn .22s ease-out; }
+  @keyframes slideUp { from { opacity: 0; transform: translate(-50%, 24px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  .dlpanel { animation: slideUp .2s ease-out; }
+  button { transition: opacity .15s, transform .05s, filter .15s, background .2s, color .2s, border-color .2s; }
+  .btn-primary:hover { background: #DCE8FF; }
+  .btn-ghost:hover { filter: brightness(.97); }
+
+  @media (min-width: 560px) {
+    main { padding-left: 18px; padding-right: 18px; }
+  }
+  /* ===== 图库视图：三列缩略图 · 按日期分组 · JPG/RAW 合并为一张卡片 ===== */
+  #secFiles { background: transparent; border: none; box-shadow: none; padding: 0; }
+  .ghead { padding: 0 2px 2px; }
+  .gtitlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .gtitle { font-size: 24px; font-weight: 800; letter-spacing: .5px; color: var(--txt); line-height: 1.2; }
+  .gicon { width: 32px; height: 32px; border-radius: 50%; border: none; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; color: var(--sub); }
+  .gicon svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; }
+  .gcount { font-size: 12px; color: var(--sub); margin-top: 1px; }
+  /* 搜索：默认收起，点标题右侧放大镜展开（无底色块，仅一条细下划线） */
+  .gsearch { display: none; align-items: center; gap: 6px; margin: 4px 0 2px; padding: 3px 0 4px; border-bottom: 1px solid var(--line); }
+  .gsearch.open { display: flex; }
+  .gsearch svg { width: 15px; height: 15px; stroke: var(--sub); fill: none; flex: none; }
+  .gsearch input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 13px; color: var(--txt); padding: 2px 0; }
+  .gsearch input::placeholder { color: #A9AFB8; }
+  .gsearch .sclear { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 0; background: var(--panel2); color: var(--sub); font-size: 13px; line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center; }
+  /* 筛选（文字页签）+ 排序（文字链接）：同一行、无底色、无边框 */
+  .gnav { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; }
+  .gtabs { display: flex; gap: 15px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .gtabs::-webkit-scrollbar { display: none; }
+  .gtabs button { flex: none; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 3px 0 5px; font-size: 14px; font-weight: 500; color: var(--sub); line-height: 1.3; }
+  .gtabs button.on { color: var(--txt); font-weight: 700; border-bottom-color: var(--accent); }
+  .gsort { position: relative; flex: none; }
+  #btnSort { flex: none; background: transparent; border: 0; border-radius: 0; padding: 3px 0 5px; font-size: 12px; font-weight: 700; color: var(--accentTxt); line-height: 1.3; white-space: nowrap; }
+  .sortmenu { position: absolute; right: 0; top: 100%; margin-top: 2px; z-index: 40; min-width: 128px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(31,35,41,.16); padding: 4px; }
+  .sortmenu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: 0; background: transparent; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--txt); text-align: left; line-height: 1.3; white-space: nowrap; }
+  .sortmenu button.on { color: var(--accentTxt); font-weight: 700; background: var(--accentSoft); }
+  .sortmenu button .mk { font-size: 10px; font-weight: 600; opacity: .85; }
+  /* 操作行：纯文字链接，一行放完 */
+  .gtools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 4px 0 6px; }
+  .gtools .count { font-size: 12px; color: var(--sub); margin-right: auto; white-space: nowrap; }
+  .gtools .count b { color: var(--txt); font-weight: 700; }
+  .glink { background: transparent; border: 0; border-radius: 0; padding: 2px 0; font-size: 12px; font-weight: 600; color: var(--sub); line-height: 1.4; white-space: nowrap; }
+  .glink.primary { color: var(--accentTxt); font-weight: 700; }
+  .glink.primary.dim { color: #B4B9C2; }
+  #secFiles { background: transparent; border: none; box-shadow: none; padding: 0; }
+  .ghead { padding: 2px 2px 8px; }
+  .gtitle { font-size: 26px; font-weight: 800; letter-spacing: .5px; color: var(--txt); line-height: 1.25; }
+  .gcount { font-size: 12px; color: var(--sub); margin-top: 3px; }
+  .ggrphead { display: flex; align-items: baseline; gap: 6px; padding: 10px 2px 6px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .ggrphead .garr { font-size: 9px; color: var(--sub); width: 10px; flex: none; display: inline-block; transition: transform .18s; opacity: .8; }
+  .ggrphead.closed .garr { transform: rotate(-90deg); }
+  .ggrphead .gname { font-size: 16px; font-weight: 700; color: var(--txt); letter-spacing: .3px; }
+  .ggrphead .gcnt { margin-left: auto; font-size: 12px; color: var(--sub); font-weight: 500; }
+  .ggrphead.nb .gname { color: var(--danger); }
+  .ggrphead.nb .gcnt { color: rgba(229,72,77,.65); }
+  .ggrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 4px; margin-bottom: 6px; }
+  .gcard { position: relative; width: 100%; cursor: pointer; transition: transform .08s; -webkit-tap-highlight-color: transparent; }
+  .gcard:active { transform: scale(.97); }
+  .gbox { position: relative; width: 100%; padding-top: 100%; height: 0; border-radius: 9px; overflow: hidden; background: var(--panel2); }
+  .gph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--panel2); }
+  .gph svg { width: 30px; height: 30px; stroke: #B4B9C2; }
+  .gimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; background: var(--panel2); }
+  .gcard.hasimg .gimg { display: block; }
+  .gcard.hasimg .gph { display: none; }
+  /* 已备份/已选不再用半透明压暗（浅色背景上会发白、像过曝），状态交给勾选圈与角标表达 */
+  .gcap { margin: 3px 1px 0; font-size: 10px; line-height: 1.35; font-weight: 500; color: #2B3038; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gcard.backed .gcap { color: #4B525C; }
+  .gcard.sel .gcap { color: var(--accentTxt); font-weight: 600; }
+  /* 角标：去掉底色块/毛玻璃，仅小号纯文字 + 轻阴影，尽量不挡缩略图 */
+  .gbadge { position: absolute; left: 4px; top: 3px; z-index: 3; padding: 0; border-radius: 0; font-size: 6.5px; font-weight: 800; line-height: 1.25; color: #fff; letter-spacing: .1px; background: none; text-shadow: 0 0 2px rgba(0,0,0,.92), 0 1px 2px rgba(0,0,0,.62); }
+  .gbadge.photo { color: #E4EDFF; }
+  .gbadge.raw { color: #FFE3B0; }
+  .gbadge.mix { color: #FFFFFF; }
+  .gbadge.video { color: #EADFFF; }
+  .gcheck { position: absolute; right: 4px; top: 4px; z-index: 3; width: 20px; height: 20px; border-radius: 50%; border: 2px solid rgba(255,255,255,.95); background: rgba(0,0,0,.28); display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+  .gcheck svg { display: none; width: 11px; height: 11px; stroke: #fff; }
+  .gcard.deleted .gcheck, .gcard.broken .gcheck { background: rgba(0,0,0,.32); border-color: rgba(255,255,255,.88); }
+  .gcard.sel .gcheck { background: var(--accent); border-color: #fff; }
+  .gcard.sel .gcheck svg { display: block; }
+  .gcard.backed .gcheck { background: var(--ok); border-color: #fff; }
+  .gcard.backed .gcheck svg { display: block; }
+  .gcard.sel .gbox { box-shadow: inset 0 0 0 3px var(--accent); }
+  .gstat { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 14px 5px 4px; font-size: 9px; font-weight: 700; color: #fff; text-align: right; background: linear-gradient(to top, rgba(0,0,0,.62), transparent); pointer-events: none; }
+  .gstat:empty { display: none; }
+  .gcard.deleted .gstat { color: #FFD9D9; }
+  .gcard.broken .gstat { color: #FFE6BD; }
+  .gcard.partial .gstat { color: #D6F5E3; }
+  .geye { position: absolute; left: 4px; bottom: 4px; z-index: 3; width: 21px; height: 21px; border-radius: 50%; border: none; padding: 0; background: rgba(0,0,0,.42); display: flex; align-items: center; justify-content: center; }
+  .geye svg { width: 12px; height: 12px; stroke: #fff; }
+
 </style>
 </head>
 <body>
 
 <header>
-  <div class="logo">佳</div>
-  <h1>佳能备份<span id="headStatus">未连接</span></h1>
-  <button class="hbtn" id="btnSetup" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
-  <button class="hbtn" id="btnDiag" title="网络诊断"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h20M12 2v20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/><circle cx="12" cy="12" r="2"/></svg></button>
+  <span class="dot" id="dot"></span>
+  <h1>佳能备份</h1>
+  <span class="sub" id="headStatus">未连接</span>
+  <button class="btn-sm btn-ghost" id="btnSetup" style="padding:6px 10px;font-size:12px">设置</button>
 </header>
 
-<div class="hero">
-  <button class="btn-primary" id="btnConnect"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg><span id="btnConnectTxt">连接相机</span></button>
-  <div class="btn-row">
-    <button class="btn-sm" id="btnRefresh"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>刷新</button>
-    <button class="btn-sm" id="btnResume" style="display:none">继续备份</button>
-    <button class="btn-sm" id="btnCopyLog"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>复制日志</button>
+<main>
+  <div class="banner" id="bgBanner">
+    <span class="bx">开启「悬浮窗」权限后，后台备份不中断（通知被划掉也会秒恢复）</span>
+    <button class="btn-sm btn-ghost" id="bgBannerGo" style="padding:6px 10px;flex:none">去开启</button>
+    <button class="btn-sm btn-ghost" id="bgBannerClose" style="padding:6px 8px;flex:none" aria-label="关闭">✕</button>
   </div>
+  <!-- ===== 视图：设置 ===== -->
+  <section id="secSetup">
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.03 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56h.01a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03z"/></svg>设置</h2>
+    <div class="setgrp">
+      <div class="setgrp-t">连接</div>
+      <div class="row"><label id="ipLabel">相机 IP</label><input type="text" id="inpIp" placeholder="留空自动查找" inputmode="decimal"><button class="btn-sm btn-ghost" id="btnFind" style="flex:none">查找</button></div>
+      <div id="foundBox" style="display:none"></div>
+      <div class="sgrid2">
+        <div class="srow"><label>端口</label><input type="number" id="inpPort" value="8080" inputmode="numeric"></div>
+        <div class="srow"><label>协议</label><select id="selScheme">
+          <option value="http">HTTP</option>
+          <option value="https">HTTPS</option>
+        </select></div>
+      </div>
+      <div class="hint" style="margin-top:4px;font-size:10px;line-height:1.35">HTTPS 自动信任相机自签名证书</div>
+    </div>
+    <div class="setgrp">
+      <div class="setgrp-t">备份</div>
+      <div class="row flex2">
+        <label>拍照后自动备份</label>
+        <label class="switch"><input type="checkbox" id="chkAuto"><span class="sw" id="swAuto"><span class="knob"></span></span></label>
+      </div>
+      <div class="row flex2">
+        <label>连接后自动备份未备份<span class="ltip">默认关闭 · 打开后连上相机即下载全部未备份</span></label>
+        <label class="switch"><input type="checkbox" id="chkAutoAll"><span class="sw" id="swAutoAll"><span class="knob"></span></span></label>
+      </div>
+    </div>
+    <div class="setgrp">
+      <div class="setgrp-t">监听</div>
+      <div class="row flex2">
+        <label>快速检测间隔<span class="ltip">秒 · 仅相机不支持事件接口时兜底扫描用；支持事件时由相机事件长轮询驱动，无固定间隔</span></label>
+        <input type="number" id="inpTimerS" value="5" min="1" max="60" step="0.5" inputmode="decimal" class="ctl">
+      </div>
+    </div>
+    <div class="setgrp">
+      <div class="setgrp-t">权限与保活</div>
+      <div class="row flex2">
+        <label>所有文件访问权限<span class="ltip">RAW 防重 / 目录检测</span></label>
+        <button class="btn-sm btn-ghost ctl" id="btnAllFiles">检查中…</button>
+      </div>
+      <div class="row flex2">
+        <label>后台保活增强<span class="ltip">悬浮窗 + 电池白名单，通知划掉秒恢复</span></label>
+        <button class="btn-sm btn-ghost ctl" id="btnKeep">检测中…</button>
+      </div>
+    </div>
+    <button class="btn-primary" id="btnConnect">连接相机</button>
+    <div class="row" style="gap:8px;margin-top:6px">
+      <button class="btn-sm btn-ghost" id="btnDiag" style="flex:1">网络诊断</button>
+      <button class="btn-sm btn-ghost" id="btnCopyLog" style="flex:1">复制日志</button>
+    </div>
+    <div class="hint" id="hintCors" style="display:none">
+      <b>连接失败排查（按顺序）：</b><br>
+      ① 相机开机并保持 CCAPI 界面（屏幕显示 http://IP:8080/ccapi 或 https://IP:443/ccapi）；IP 可留空，App 会自动查找同一 Wi-Fi 下的相机；手动填写时 IP、端口、协议要与相机屏幕一致；<br>
+      ② 手机与相机连同一网络：相机连家里路由器 → 手机连同一个 Wi-Fi；相机开热点 → 手机连相机热点（IP 填 192.168.1.1）；<br>
+      ③ 相机休眠会自动断开，唤醒相机后点「重新连接」；<br>
+      ④ 首次启动请允许「照片和视频」权限。
+    </div>
+    <details class="fold">
+      <summary>使用说明</summary>
+      <div class="hint">
+        ① 直连相机：手机连相机 Wi-Fi（相机热点或同一路由器），打开 App 会自动查找相机并连接（SSDP + 同网段扫描），无需手动输入 IP；也可点「查找」，或手动填相机屏幕显示的 IP、端口与协议（HTTP 默认 8080；HTTPS 常见 443，相机自签名证书自动信任）；<br>
+        ② 连接后列表出现即可点选照片；「全部 / 照片 / 视频 / RAW」页签下只显示并只备份对应类型（全部页里 JPG+RAW 合并为一张卡片）；<br>
+        ③ 点「备份选中」保存到手机：照片直接存入相册「CanonBackup」相簿，保持相机原始文件名；<br>
+        ④ 支持 JPG / RAW(CR3) / HEIF / MP4 / MOV 等格式，可多选批量备份，支持断点续传与完整性校验；<br>
+        ⑤ 「拍照后自动备份」默认开：保持 App 在前台，按下快门后自动存入相册；「连接后自动备份未备份」默认关，需要时在设置里打开。
+      </div>
+    </details>
+    <details class="fold">
+      <summary>运行日志</summary>
+      <div class="log" id="log" style="max-height:180px"></div>
+      <div class="hint" style="margin-top:8px">点「复制日志」把内容粘贴给开发者，可快速定位问题。</div>
+    </details>
+  </section>
+
+  <!-- ===== 视图：图库（三列缩略图、按日期分组，JPG/RAW 同组卡片） ===== -->
+  <section id="secFiles" style="display:none">
+    <div class="ghead">
+      <div class="gtitlebar">
+        <div class="gtitle">照片</div>
+        <button class="gicon" id="btnSearchToggle" type="button" aria-label="搜索" title="搜索"><svg viewBox="0 0 24 24" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></button>
+      </div>
+      <div class="gcount" id="fileCount"></div>
+      <div class="gsearch" id="searchWrap">
+        <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+        <input type="text" id="inpSearch" placeholder="搜索文件名，如 IMG_75" autocomplete="off">
+        <button class="sclear" id="btnSearchClear" type="button">×</button>
+      </div>
+      <div class="gnav">
+        <div class="gtabs" id="tabs">
+          <button data-f="all" class="on">全部</button>
+          <button data-f="photo">照片</button>
+          <button data-f="video">视频</button>
+          <button data-f="raw">RAW</button>
+        </div>
+        <div class="gsort">
+          <button id="btnSort" type="button" aria-label="切换排序">时间 ↓</button>
+          <div class="sortmenu" id="sortMenu" style="display:none">
+            <button type="button" data-k="date">时间</button>
+            <button type="button" data-k="name">名称</button>
+            <button type="button" data-k="size">大小</button>
+          </div>
+        </div>
+      </div>
+      <div class="gtools">
+        <span class="count">已选 <b id="selCount">0</b> 项</span>
+        <button class="glink" id="btnResume" style="display:none">继续备份</button>
+        <button class="glink" id="btnAll">全选未备份</button>
+        <button class="glink" id="btnNone">取消</button>
+        <button class="glink" id="btnRefresh">刷新</button>
+        <button class="glink primary" id="btnBackup">备份选中</button>
+      </div>
+    </div>
+        <div id="list"></div>
+    <div class="more" id="more">加载更多…</div>
+    <div class="empty" id="emptyTip" style="display:none">相机里还没有可备份的照片/视频，<br>拍几张照片后点「刷新」试试。</div>
+  </section>
+</main>
+
+<div class="dlpanel" id="dlPanel" style="display:none">
+  <div class="dlhead">
+    <span id="dlTitle">备份任务</span>
+    <span style="flex:1"></span>
+    <button class="btn-sm" id="btnStop" style="padding:4px 12px">停止</button>
+    <button class="btn-sm btn-ghost" id="btnDlClear" style="padding:4px 12px">清除任务</button>
+    <button class="btn-sm btn-ghost" id="btnDlClose" style="padding:4px 12px">关闭</button>
+  </div>
+  <div class="ptext" style="padding:6px 12px 2px;align-items:center"><span id="pName">准备中…</span><span id="pNum" style="margin-left:auto;padding-left:10px;white-space:nowrap">0 / 0</span></div>
+  <div class="bar" style="margin:2px 12px 4px"><div id="pBar"></div></div>
+  <div class="dlfoot">
+    <span id="dlSpeed" style="font-size:12px;color:var(--sub,#5f6368);font-weight:600"></span>
+    <span style="flex:1"></span>
+  </div>
+  <div class="dllist" id="dlList"></div>
+</div>
+<div id="btnDlFab" onclick="openDlFab()" style="display:none;position:fixed;right:16px;bottom:24px;z-index:60;align-items:center;gap:6px;background:var(--accent,#0b57d0);color:#fff;padding:12px 18px;border-radius:24px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:13px;font-weight:600;cursor:pointer">
+  备份任务
+  <span id="dlFabBadge" style="background:#fff;color:var(--accent,#0b57d0);border-radius:10px;padding:0 7px;font-size:11px;font-weight:700">0</span>
 </div>
 
-<div class="card" id="secSetup" style="display:none">
-  <div>
-    <div class="c-title">相机连接</div>
-    <div class="row" style="margin-bottom:8px">
-      <label>相机 IP<input class="hint" value="相机屏幕显示的 IP（或 192.168.0.126）"></label>
-      <input class="inp" id="inpIp" placeholder="192.168.0.126">
-    </div>
-    <div class="row">
-      <label>端口<input class="hint" value="默认 8080，一般不用改"></label>
-      <input class="inp" id="inpPort" placeholder="8080">
-    </div>
-  </div>
-  <div>
-    <div class="c-title">自动备份</div>
-    <div class="row">
-      <label>拍照后自动备份<input class="hint" value="开启后按快门自动存入相册 CanonBackup"></label>
-      <span class="sw" id="swAuto"><span class="knob"></span></span>
-      <input type="checkbox" class="hidden-input" id="chkAuto">
-    </div>
-    <div class="row" style="margin-top:10px">
-      <label>连接后自动全备份<input class="hint" value="连上相机后自动备份全部未备份文件"></label>
-      <span class="sw" id="swAutoAll"><span class="knob"></span></span>
-      <input type="checkbox" class="hidden-input" id="chkAutoAll">
-    </div>
-    <div class="row" style="margin-top:10px">
-      <label>备份速度<input class="hint" value="相机慢时选 1（逐个备份最稳）"></label>
-      <select class="inp" id="selPar"><option value="1">1 个</option><option value="2">2 个</option><option value="3">3 个</option><option value="4">4 个</option><option value="5">5 个</option></select>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <label>快速检测间隔（秒）<input class="hint" value="无事件接口时轮询扫描的间隔"></label>
-      <input class="inp" id="inpTimerS" type="number" step="0.5" min="1">
-    </div>
-  </div>
-  <div>
-    <div class="c-title">后台保活</div>
-    <div class="row" style="margin-bottom:10px">
-      <label>悬浮窗权限<input class="hint" value="通知被划掉也能秒恢复前台服务"></label>
-      <button class="btn-sm ctl" id="btnKeep">开悬浮窗</button>
-    </div>
-    <div class="row">
-      <label>全部文件访问<input class="hint" value="开启后 RAW 防重彻底生效（重装不丢标记）"></label>
-      <button class="btn-sm ctl" id="btnAllFiles">去开启</button>
-    </div>
-  </div>
-</div>
+<div id="toast"></div>
 
-<div id="bgBanner"><b>开启悬浮窗权限，退后台也能持续备份</b><button id="bgBannerGo">去开启</button><button class="x" id="bgBannerClose">×</button></div>
-
-<div id="secFiles">
-  <div class="toolbar">
-    <span class="cnt" id="fileCount">…</span>
-    <div class="searchbox" id="searchBox">
-      <input id="inpSearch" placeholder="搜索文件名">
-      <button id="btnSearchClear"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M8 8l6 6M14 8l-6 6"/></svg></button>
-    </div>
-  </div>
-  <div class="tabs" id="tabs">
-    <button class="on" data-f="all">全部</button>
-    <button data-f="photo">照片</button>
-    <button data-f="video">视频</button>
-    <button data-f="raw">RAW</button>
-  </div>
-  <div id="sortbar">
-    <button data-k="date">时间 ↓</button>
-    <button data-k="name">名称 ↓</button>
-    <button data-k="size">大小 ↓</button>
-  </div>
-  <div id="list"></div>
-  <div class="empty" id="emptyTip" style="display:none">相机里还没有可备份的照片/视频，<br>拍几张照片后点「刷新」试试。</div>
-  <button class="more" id="more">加载更多</button>
-</div>
-
-<div class="footer" id="footer">
-  <button class="btn-primary" id="btnBackup">备份选中（<span id="selCount">0</span>）</button>
-  <button class="btn-sm" id="btnAll" style="display:none">全选未备份</button>
-</div>
-
-<!-- 下载面板 -->
-<div id="dlPanel">
-  <div class="dl-head"><span class="t">备份进度</span><span id="dlSpeed" style="font-size:12px;color:var(--sub)"></span><button id="btnDlClose">×</button></div>
-  <div id="pBarWrap"><div id="pBar"></div></div>
-  <div class="dl-info" id="pNum"></div>
-  <div class="dl-info"><span id="pName"></span></div>
-  <div id="dlList"></div>
-  <div class="dl-actions">
-    <button class="stop" id="btnStop">停止</button>
-    <button id="btnDlClear">清空任务</button>
-  </div>
-</div>
-<button id="btnDlFab"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg><span id="dlFabBadge"></span></button>
-
-<!-- 查看器 -->
 <div id="viewer">
-  <div class="view-top">
-    <button id="btnViewClose"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-    <span class="vname" id="viewName"></span>
+  <div class="vbar">
+    <span id="viewName"></span>
+    <button class="btn-sm btn-ghost" id="btnViewClose">关闭</button>
   </div>
-  <div class="view-body">
-    <img id="viewImg" alt="">
-    <video id="viewVid" controls></video>
-  </div>
-  <div class="view-nav left" id="btnPrev">‹</div>
-  <div class="view-nav right" id="btnNext">›</div>
+  <img id="viewImg" alt="">
+  <video id="viewVid" controls playsinline style="display:none"></video>
 </div>
-
-<!-- 结果弹窗 -->
-<div class="modal" id="resultModal">
-  <div class="box">
-    <div class="mhead">备份结果</div>
-    <div class="mbody" id="rStat"></div>
-    <div class="mbody" id="rList"></div>
-    <div class="mfoot">
-      <button class="btn-cancel" id="btnRetryFail">重试失败</button>
-      <button class="btn-ok" id="btnCloseResult">完成</button>
-    </div>
-  </div>
-</div>
-<div class="mask" id="rmask"></div>
-
-<div id="logBox"></div>
 
 <script>
-/* ===== 全局状态 ===== */
-const NATIVE = !!(window.CameraBridge && window.CameraBridge.available);
-const BACKUP_EXTS = [".jpg",".jpeg",".cr3",".cr2",".heif",".hif",".mp4",".mov"];
-const PREVIEW_EXTS = [".jpg",".jpeg",".heif",".hif"];
-const S = {
-  ip: localStorage.getItem("cam_ip") || "192.168.0.126",
-  port: localStorage.getItem("cam_port") || "8080",
-  base: "", cardPath: "",
-  connected: false, files: [], selected: new Set(), backed: new Set(),
-  sizes: {}, dates: {},
-  auto: localStorage.getItem("cam_auto") !== "0",
-  autoAll: localStorage.getItem("cam_autoall") === "1",
-  sort: localStorage.getItem("cam_sort") || "date_desc",
-  filter: "all", search: "", visible: 50,
-  par: parseInt(localStorage.getItem("cam_par") || "1") || 1,
-  pollS: parseFloat(localStorage.getItem("cam_poll_s") || "2.5") || 2.5,
-  timerS: parseFloat(localStorage.getItem("cam_timer_s") || "2.5") || 2.5,
-  openGroups: new Set(),
-  busy: false, stop: false, paused: false, gen: 0,
-  queue: null, dlItems: [], dlOpen: false,
-  evtMode: null, evtDead: false, evtPaths: null, pollQuery: "?timeout=long",
-  log: ""
-};
-
-const $ = id => document.getElementById(id);
-function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));}
-function toast(msg){
-  const t=document.createElement("div");
-  t.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,.88);color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;z-index:200;max-width:80%;text-align:center;pointer-events:none";
-  t.textContent=msg;document.body.appendChild(t);
-  setTimeout(()=>t.remove(),2200);
-}
-function log(msg, cls){
-  const t=new Date();
-  const ts=t.getHours().toString().padStart(2,"0")+":"+t.getMinutes().toString().padStart(2,"0")+":"+t.getSeconds().toString().padStart(2,"0");
-  const line='<span class="'+cls+'">'+esc(msg)+"</span>";
-  const el=$("logBox");
-  el.innerHTML+='<div>'+ts+" "+line+"</div>";
-  el.scrollTop=el.scrollHeight;
-  S.log+="["+ts+"] "+msg+"\n";
-  if(el.children.length>120) el.removeChild(el.firstChild);
-}
-window.__evtLog=function(m){ log(m); };
-window.__permResult=function(g){ if(g) toast("存储权限已开启"); };
-
-/* ===== 相机 HTTP 封装（走原生桥，绕过 CORS） ===== */
-function camUrl(p){ return S.base + p; }
-function reqText(url, ms){ return NATIVE ? window.CameraBridge.requestText(url, ms) : fetchText(url, ms); }
-function reqTextFast(url){ return NATIVE ? window.CameraBridge.requestTextFast(url) : fetchText(url, 6000); }
-function fetchText(url, ms){
-  return new Promise((resolve,reject)=>{
-    const ctl=new AbortController();
-    const t=setTimeout(()=>ctl.abort(),ms||10000);
-    fetch(url,{signal:ctl.signal}).then(r=>r.text()).then(v=>{clearTimeout(t);resolve('{"status":200,"body":'+JSON.stringify(v)+"}");}).catch(e=>{clearTimeout(t);resolve('{"status":0,"error":"'+e.name+'"}');});
-  });
-}
-/* 连接主流程：探测 + 官方 topurlfordev 端点自报 + 事件模式判定 */
-async function connect(){
-  const btn=$("btnConnect");
-  if(btn.disabled) return;
-  btn.disabled=true; btn.querySelector("span").textContent="连接中…";
-  const ip=$("inpIp").value.trim()||S.ip;
-  const port=$("inpPort").value.trim()||"8080";
-  S.ip=ip; S.port=port;
-  localStorage.setItem("cam_ip",ip); localStorage.setItem("cam_port",port);
-  S.base="http://"+ip+":"+port;
-  try{
-    log("已连接 "+S.base+"，正在扫描照片（相机较慢时约需 10~30 秒）…");
-    // 官方连接流程 1/3：topurlfordev 自报（不猜测，不探测版本）
-    const top=reqText(S.base+"/ccapi/ver100/topurlfordev");
-    let paths=null;
-    try{
-      const j=JSON.parse(top);
-      paths=j.urls||null;
-    }catch(e){}
-    log("官方支持 API: "+(paths?Object.keys(paths).map(v=>v+":"+paths[v].length).join(" "):"未返回")+"；事件端点: "+(paths?Object.keys(paths).filter(k=>/event/i.test(k)).map(k=>k+" "+paths[k]).join(" | "):"未知"),"ok");
-    S.evtPaths=null;
-    if(paths){
-      const ev=Object.keys(paths).filter(k=>/event\/(polling|monitoring)/i.test(k));
-      if(ev.length){
-        S.evtPaths={};
-        for(const k of ev){
-          const p=paths[k];
-          if(/polling/i.test(k)) S.evtPaths.polling=p;
-          else if(/monitoring/i.test(k)) S.evtPaths.monitoring=p;
-        }
-      }
-    }
-    // 事件模式判定：官方优先级 polling（ver110 默认 timeout=long）> monitoring > 快速检测
-    // monitoring 探测：官方 monitoring 为持续 chunked 流，探测时 3s 超时即视为可用（收到 503 说明相机正忙，等会再说）
-    S.evtMode=null; S.evtDead=false;
-    if(S.evtPaths&&S.evtPaths.polling){
-      S.evtMode="poll";
-      log("相机支持官方事件轮询，将启用秒级事件监听","ok");
-    }else if(S.evtPaths&&S.evtPaths.monitoring){
-      S.evtMode="monitor";
-      log("相机支持官方事件流 monitoring，将启用秒级事件监听","ok");
-    }else{
-      S.evtDead=true; S.evtMode="timer";
-      log("相机无官方事件端点，使用快速检测","warn");
-    }
-    // 官方连接流程 2/3：contents 探测（ver140 或 ver100 自报列表）
-    let card=null;
-    const tryPaths=["/ccapi/ver140/contents","/ccapi/ver100/contents"];
-    for(const p of tryPaths){
-      const r=reqTextFast(S.base+p);
-      try{
-        const j=JSON.parse(r);
-        if(j&&typeof j==="object"){
-          if(j.cards&&j.cards.length){ card=p; S.cardPath=p+"/card1"; break; }
-          if(j.files||j.subdirs){ card=p; S.cardPath=p; break; }
-        }
-      }catch(e){}
-      if(/^HTTP 2/.test(r)){ card=p; S.cardPath=p; break; }
-    }
-    if(!card) throw new Error("无法访问相机存储目录（HTTP 状态异常）");
-    log("存储卡路径: "+S.cardPath);
-    // 官方连接流程 3/3：初始全量扫描 + 双向对账
-    await markLocalBacked();
-    await scan();
-    S.connected=true;
-    $("headStatus").textContent="已连接";
-    $("btnConnectTxt").textContent="重新连接";
-    btn.disabled=false;
-    log("连接完成，自动备份"+(S.auto?"已开启（拍照即同步）":"未开启"),"ok");
-    // 事件监听主循环（后台异步）
-    if(NATIVE) eventLoop();
-    else startTimer();
-    if(S.autoAll) runBackup(S.files.filter(f=>!S.backed.has(nameOf(f))), false);
-  }catch(e){
-    S.connected=false; S.base="";
-    $("headStatus").textContent="未连接";
-    $("btnConnectTxt").textContent="重新连接";
-    const tip=NATIVE?"":"（网页版受浏览器 CORS 限制，建议安装 App 版）";
-    log("连接失败："+e.message+tip,"err");
-    if(NATIVE){
-      try{
-        const d=window.CameraBridge.diagnose(S.ip,S.port);
-        log("—— 自动诊断 ——\n"+esc(d).replace(/\n/g,"<br>"));
-      }catch(e2){}
-    }
-    toast("连接失败"+tip);
-  }finally{
-    btn.disabled=false; btn.querySelector("span").textContent=S.connected?"重新连接":"连接相机";
-  }
-}
-/* ===== 目录列表 ===== */
-async function listDir(url, page){
-  const p=page?"&page="+page:"";
-  const r=reqText(url+(url.includes("?")?"&":"?")+"kind=list"+p);
-  let j;
-  try{ j=JSON.parse(r); }catch(e){ throw new Error("解析目录失败: "+r.slice(0,120)); }
-  if(j.status&&j.status>=400) throw new Error("HTTP "+j.status);
-  if(j.error) throw new Error(j.error);
-  const dirs=j.subdirs||[];
-  const files=j.files||[];
-  const items=(j.items&&Array.isArray(j.items))?j.items:dirs.concat(files);
-  return items.map(it=>typeof it==="string"?it:(it.name||it.href||""));
-}
-/* 分页递归枚举：kind=list 每页 100 条，逐页翻到相机报空/重复为止（官方分页契约） */
-async function listAll(root, onProg){
-  const out=[];
-  const stack=[root];
-  const seen=new Set();
-  while(stack.length){
-    const d=stack.pop();
-    let page=1;
-    while(true){
-      let hrefs=[];
-      try{ hrefs=await listDir(d,page); }
-      catch(e){
-        if(/404/.test(e.message)) break;   // 子目录已被移除，跳过
-        if(/^HTTP 50[234]/.test(e.message)){ await sleep(800); continue; }  // 相机忙，稍后重试当前页
-        if(page>1) break;                    // 第二页起失败则停止翻页（该页已取到）
-        throw e;
-      }
-      if(!hrefs.length) break;
-      let newAny=false;
-      for(const h of hrefs){
-        if(seen.has(h)) continue;
-        seen.add(h); newAny=true;
-        if(h.endsWith("/")) stack.push(h);
-        else out.push(h);
-      }
-      if(onProg) onProg(out.length);
-      if(!newAny||hrefs.length<100) break;   // 官方分页：满 100 条才继续翻页
-      page++;
-      await sleep(40);
-    }
-  }
-  return out;
-}
-/* 仅列当前目录（不递归），供增量扫描使用 */
-async function listDirFlat(url){
-  const r=reqText(url+"?kind=list");
-  let j;
-  try{ j=JSON.parse(r); }catch(e){ return []; }
-  if(j.status&&j.status>=400) return [];
-  const dirs=j.subdirs||[]; const files=j.files||[];
-  const items=(j.items&&Array.isArray(j.items))?j.items:dirs.concat(files);
-  return items.map(it=>typeof it==="string"?it:(it.name||it.href||""));
-}
-/* ===== 文件信息（kind=number 获取大小） ===== */
-async function fileSize(href){
-  const r=reqText(camUrl(href)+"?kind=number");
-  try{
-    const j=JSON.parse(r);
-    if(j&&typeof j.size==="number") return j.size;
-    if(j&&j.size&&j.size[0]&&typeof j.size[0].size==="number") return j.size[0].size;
-  }catch(e){}
-  return 0;
-}
-function nameOf(h){ return decodeURIComponent(h.split("/").pop()); }
-function extTypeOf(h){
-  const n=nameOf(h).toLowerCase();
-  if(/\.(jpe?g|heif|hif)$/.test(n)) return "photo";
-  if(/\.(mp4|mov)$/.test(n)) return "video";
-  if(/\.(cr3|cr2)$/.test(n)) return "raw";
-  return "file";
-}
-const PH_ICONS={
-  photo:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
-  video:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>',
-  raw:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></svg>',
-  file:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>'
-};
-/* 排序：时间（拍摄时间>备份时间）>名称>大小 */
-function sortedList(){
-  const k=S.sort.split("_")[0];
-  const dir=S.sort.split("_")[1]==="asc"?1:-1;
-  const arr=[...S.files];
-  arr.sort((a,b)=>{
-    let r=0;
-    if(k==="date"){
-      const ta=timeOf(a),tb=timeOf(b);
-      if(ta!==tb) r=ta<tb?-1:1;
-    }else if(k==="name"){
-      r=nameOf(a).localeCompare(nameOf(b),"zh",{numeric:true});
-    }else if(k==="size"){
-      const sa=S.sizes[nameOf(a)]||0,sb=S.sizes[nameOf(b)]||0;
-      if(sa!==sb) r=sa<sb?-1:1;
-    }
-    return r*dir;
-  });
-  return arr;
-}
-function filtered(){
-  const kw=(S.search||"").trim().toLowerCase();
-  return sortedList().filter(h=>{
-    if(S.filter!=="all"&&extTypeOf(h)!==S.filter) return false;
-    if(kw&&!nameOf(h).toLowerCase().includes(kw)) return false;
-    return true;
-  });
-}
-function viewList(){ return filtered(); }
-function timeOf(h){
-  const n=nameOf(h);
-  if(S.dates[n]) return S.dates[n];
-  return 0;   // 未备份且无拍摄时间：排最后（归入「未备份」组）
-}
-function dateKeyOf(h){
-  const t=timeOf(h);
-  if(!t) return "未备份";
-  const d=new Date(t);
-  const y=d.getFullYear();
-  const m=(d.getMonth()+1).toString().padStart(2,"0");
-  const dd=d.getDate().toString().padStart(2,"0");
-  return y+"-"+m+"-"+dd;
-}
-/* 已备份标记（localStorage + 原生 MediaStore 双向）：扫描后逐文件核对 */
-async function markLocalBacked(){
-  if(!NATIVE) return;
-  try{
-    log("正在核对本地已备份文件（本地实况与已备份标记双向同步）…");
-    const map={};
-    try{ map=JSON.parse(window.CameraBridge.getBackedTimes()||"{}"); }catch(e){}
-    const now=new Set(Object.keys(map));
-    const mark=JSON.parse(localStorage.getItem("cam_backed")||"[]");
-    const markset=new Set(mark);
-    for(const n of now) if(!markset.has(n)) markset.add(n);
-    // 本地已无该文件（用户删除）：解除标记
-    for(const n of markset) if(!now.has(n)) markset.delete(n);
-    S.backed=new Set(markset);
-    localStorage.setItem("cam_backed",JSON.stringify([...markset]));
-    for(const n of now) if(!S.dates[n]) S.dates[n]=map[n];
-    log("本地核对完成：补标记 "+now.size+" 个","ok");
-  }catch(e){
-    log("本地核对失败："+e.message,"warn");
-  }
-}
-/* 已备份状态持久化 */
-function saveBacked(){ localStorage.setItem("cam_backed",JSON.stringify([...S.backed])); }
-function loadBacked(){
-  try{ S.backed=new Set(JSON.parse(localStorage.getItem("cam_backed")||"[]")); }catch(e){ S.backed=new Set(); }
-}
-function saveSizes(){ localStorage.setItem("cam_sizes",JSON.stringify(S.sizes)); }
-function saveDates(){ localStorage.setItem("cam_dates",JSON.stringify(S.dates)); }
-function loadMeta(){
-  try{ S.sizes=JSON.parse(localStorage.getItem("cam_sizes")||"{}"); }catch(e){ S.sizes={}; }
-  try{ S.dates=JSON.parse(localStorage.getItem("cam_dates")||"{}"); }catch(e){ S.dates={}; }
-}
-/* 扫描缓存（对比新增/移除） */
-function loadScanCache(){ try{ return new Set(JSON.parse(localStorage.getItem("cam_scan")||"[]")); }catch(e){ return new Set(); } }
-function saveScanCache(s){ localStorage.setItem("cam_scan",JSON.stringify([...s])); }
-/* 分组展开状态 */
-function loadOpenGroups(){ try{ S.openGroups=new Set(JSON.parse(localStorage.getItem("cam_open")||"[]")); }catch(e){ S.openGroups=new Set(); } }
-function saveOpenGroups(){ localStorage.setItem("cam_open",JSON.stringify([...S.openGroups])); }
-/* 触发重渲染（节流：60ms 内只跑一次） */
-let _rrT=0;
-function rerenderThrottled(){
-  const now=Date.now();
-  if(now-_rrT<60) return;
-  _rrT=now;
-  render();
-}
-/* 原生下载：进度回调 onProg(bytes,total) */
-function nativeDownload(url, name, offset, onProg){
-  return new Promise((resolve,reject)=>{
-    const cb="__dl"+(Math.random()*1e9|0);
-    window[cb]=r=>{
-      try{ delete window[cb]; }catch(e){}
-      if(!r||typeof r!=="object"){ reject(new Error("下载回调异常")); return; }
-      if(r.phase==="prog"){ if(onProg) onProg(r.bytes||0,r.total||0); return; }
-      if(r.phase==="busy"){ reject(new Error(r.error||"HTTP 503")); return; }
-      if(r.phase==="err"){ reject(new Error(r.error||"下载失败")); return; }
-      if(r.phase==="done"){ resolve({complete:true,bytes:r.bytes||0,offset:(r.bytes||0),verified:!!r.verified,time:r.time||0,skipped:!!r.skipped}); return; }
-      reject(new Error("未知回调"));
+"use strict";
+/* ===== 状态 ===== */
+const IMAGE_EXTS = [".jpg",".jpeg",".heif",".hif"];
+const RAW_EXTS = [".cr3",".cr2"];
+const VIDEO_EXTS = [".mp4",".mov"];
+const BACKUP_EXTS = [...IMAGE_EXTS, ...RAW_EXTS, ...VIDEO_EXTS];
+const EXT_TYPE = {};
+[".jpg",".jpeg",".heif",".hif"].forEach(e => EXT_TYPE[e] = "photo");
+[".cr3",".cr2"].forEach(e => EXT_TYPE[e] = "raw");
+[".mp4",".mov"].forEach(e => EXT_TYPE[e] = "video");
+// 原生 App（WebView + CameraBridge）：网络请求走原生层，无浏览器 CORS 限制
+const NATIVE = typeof window.CameraBridge !== "undefined" && typeof window.CameraBridge.available === "function";
+/* 原生异步 GET：Java 后台线程请求（不受 CORS 限制），完成后回调 window[cbName](JSON 字符串)。 */
+let apiAsyncSeq = 0;
+function nativeGet(url) {
+  return new Promise((resolve, reject) => {
+    const cbName = "__apicb_" + (++apiAsyncSeq);
+    window[cbName] = jsonStr => {
+      try { delete window[cbName]; } catch (e9) {}
+      let rr; try { rr = JSON.parse(jsonStr); } catch (e) { reject(new Error("响应解析失败")); return; }
+      if (rr && rr.status === 0) reject(new Error(rr.error || "网络请求失败（相机无响应）"));
+      else if (rr && rr.status >= 400) reject(new Error(rr.error || ("HTTP " + rr.status)));
+      else resolve(rr && rr.body !== undefined ? rr.body : "");
     };
-    try{ window.CameraBridge.downloadProg(url,name,offset,"window."+cb); }
-    catch(e){ try{ delete window[cb]; }catch(e2){} reject(e); }
+    try { window.CameraBridge.asyncGet(url, cbName); }
+    catch (e) { try { delete window[cbName]; } catch (e9) {} reject(e); }
   });
 }
-/* ===== 连接按钮 ===== */
-$("btnConnect").onclick=connect;
-/* ===== 刷新 ===== */
-$("btnRefresh").onclick=async()=>{
-  if(!S.connected) return;
-  await scan();
-  await markLocalBacked();
-};
-/* ===== 扫描 ===== */
-async function scan(){
-  if(!S.connected) return;
-  $("secFiles").style.display="block";
-  $("list").innerHTML="";
-  $("emptyTip").style.display="none";
-  $("fileCount").textContent="扫描中…";
-  $("headStatus").textContent="扫描中…";
-  log("开始扫描相机目录（已限速，避免压垮相机）…");
-  try{
-    const root=S.cardPath?camUrl(S.cardPath):camUrl("/contents");
-    const files=await listAll(root,n=>{$("fileCount").textContent="扫描目录 "+n+"…";});
-    S.files=files.filter(f=>BACKUP_EXTS.includes("."+f.split(".").pop().toLowerCase()));
-    S.selected.clear();
-    S.visible=50;
-    rowCache.clear();
-    render();
-    if(S.connected) $("headStatus").textContent="已连接";
-    renderQueueBtn();
-    // 扫描差异提示
-    {
-      const firstScan=localStorage.getItem("cam_scan")===null;
-      const prev=loadScanCache();
-      const nowSet=new Set(S.files.map(nameOf));
-      let added=0,removed=0;
-      if(!firstScan){
-        for(const n of nowSet) if(!prev.has(n)) added++;
-        for(const n of prev) if(!nowSet.has(n)) removed++;
+/* 原生下载（全新机制）：每次都是一次「从头下到完整」的独立下载，不再拼接历史残片。
+ * Java 侧小文件整份放内存（≤12MB）、大文件写私有临时文件（用完即删）；
+ * 只有字节数与 Content-Length 完全一致才写相册（Android 10+ 以 IS_PENDING 占位，写完才对其他 App 可见），
+ * 任何中断/大小不符都整份丢弃 —— 相册与磁盘不会再留下「半个文件」。 */
+function nativeDownload(url, filename, expectSize, onProg) {
+  return new Promise((resolve, reject) => {
+    const cbName = "__dlcb_" + (++apiAsyncSeq);
+    window[cbName] = jsonStr => {
+      let rr; try { rr = JSON.parse(jsonStr); } catch (e) { try { delete window[cbName]; } catch (e9) {} reject(new Error("响应解析失败")); return; }
+      if (rr.phase === "prog") {
+        if (onProg) { try { onProg(rr.bytes || 0, rr.total > 0 ? rr.total : -1); } catch (e9) {} }
+        return;   // 进度回调不结束 Promise
       }
-      saveScanCache(nowSet);
-      log(`扫描完成：共 ${S.files.length} 个`+(firstScan?"":added?` · 新增 ${added} 个`:"（无新文件）")+(removed?` · 移除 ${removed} 个`:""),"ok");
-    }
-  }catch(e){
-    if(S.connected) $("headStatus").textContent="已连接";
-    if(/404/.test(e.message)){
-      log("相机存储目录暂不可读（可能刚开机或卡内无照片目录），请刷新重试","err");
-    }else{
-      log("扫描失败："+e.message,"err");
-      toast("扫描失败："+e.message);
-    }
-  }
-}
-/* ===== 渲染（详细列表） ===== */
-let rowCache=new Map();
-function render(){
-  const list=sortedList();
-  const arr=viewList();
-  const g=$("list");
-  g.innerHTML="";
-  const kw=(S.search||"").trim();
-  const grouped=!kw&&S.sort.startsWith("date");
-  let shown=0;
-  if(grouped){
-    const grMap=new Map(),grOrder=[];
-    for(const h of arr){
-      const k=dateKeyOf(h);
-      if(!grMap.has(k)){ grMap.set(k,[]); grOrder.push(k); }
-      grMap.get(k).push(h);
-    }
-    grOrder.sort((a,b)=>(a==="未备份"?-1:b==="未备份"?1:a>b?-1:a<b?1:0));
-    if(!S.openGroups.size&&localStorage.getItem("cam_open")===null&&grOrder.length){
-      S.openGroups.add(grOrder[0]);
-      saveOpenGroups();
-    }
-    outer:for(const k of grOrder){
-      const items=grMap.get(k);
-      const open=S.openGroups.has(k);
-      g.appendChild(buildGroupHead(k,items.length,open));
-      if(open){
-        for(const h of items){
-          if(shown>=S.visible) break outer;
-          shown++;
-          g.appendChild(rowOf(h));
-        }
-      }
-    }
-  }else{
-    for(const h of arr.slice(0,S.visible)){ shown++; g.appendChild(rowOf(h)); }
-  }
-  const inList=new Set(list);
-  for(const [k] of rowCache) if(!inList.has(k)) rowCache.delete(k);
-  const cnt=countByType();
-  $("fileCount").textContent=kw?`匹配 ${arr.length} 个`:`共 ${S.files.length} 个（照片${cnt.photo} · 视频${cnt.video}${cnt.raw?" · RAW"+cnt.raw:""}）`;
-  $("selCount").textContent=S.selected.size;
-  const unb=arr.filter(h=>!S.backed.has(nameOf(h))).length;
-  $("btnAll").textContent=(S.selected.size===unb&&unb)?"取消全选":"全选未备份";
-  $("btnAll").style.display=(S.filter==="all"&&!kw)?"":"none";
-  $("more").className="more"+(shown>=S.visible&&shown<arr.length?" show":"");
-  $("emptyTip").innerHTML=kw?`没有匹配「${esc(S.search)}」的文件`:"相机里还没有可备份的照片/视频，<br>拍几张照片后点「刷新」试试。";
-  $("emptyTip").style.display=arr.length?"none":"block";
-}
-function buildGroupHead(k,n,open){
-  const d=document.createElement("div");
-  d.className="ghead";
-  d.innerHTML=esc(k)+' <span class="gcnt">'+n+" 个</span>"+'<span class="garr">'+(open?"收起 ▴":"展开 ▾")+"</span>";
-  d.onclick=()=>{ if(open) S.openGroups.delete(k); else S.openGroups.add(k); saveOpenGroups(); render(); };
-  return d;
-}
-function countByType(){
-  const c={photo:0,video:0,raw:0};
-  S.files.forEach(h=>{ const t=extTypeOf(h); if(t!=="file") c[t]++; });
-  return c;
-}
-function typeLabel(t){ return t==="photo"?"照片":t==="video"?"视频":t==="raw"?"RAW":"文件"; }
-function buildRow(href){
-  const name=nameOf(href);
-  const t=extTypeOf(href);
-  const row=document.createElement("div");
-  row._href=href;
-  row.innerHTML=
-    '<div class="ico '+t+'">'+PH_ICONS[t==="file"?"file":t]+'</div>'+
-    '<div class="info">'+
-      '<div class="nm">'+esc(name)+'</div>'+
-      '<div class="meta">'+
-        '<span class="sz">'+(S.sizes[name]?fmtSize(S.sizes[name]):"—")+'</span>'+
-        '<span class="tp">'+typeLabel(t)+'</span>'+
-        '<span class="st"></span>'+
-      '</div>'+
-    '</div>'+
-    '<div class="act">'+
-      (t==="photo"?'<button class="eye"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>':'')+
-      '<span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7" stroke-width="3.2"/></svg></span>'+
-    '</div>';
-  row.onclick=e=>{
-    if(e.target.closest(".eye")){ openPreviewAt(href); }
-    else{ toggle(href); }
-  };
-  return row;
-}
-function setRowState(row,href){
-  const backed=S.backed.has(nameOf(href));
-  row.className="lrow"+(backed?" backed":"")+(S.selected.has(href)?" sel":"");
-  const st=row.querySelector(".st");
-  if(backed){ st.textContent="已备份"; st.className="st done"; }
-  else if(S.selected.has(href)){ st.textContent="已选"; st.className="st sel"; }
-  else{ st.textContent=""; st.className="st"; }
-}
-function rowOf(href){
-  let r=rowCache.get(href);
-  if(!r){ r=buildRow(href); rowCache.set(href,r); }
-  setRowState(r,href);
-  return r;
-}
-function toggle(href){
-  if(S.backed.has(nameOf(href))){ toast("该文件已备份，无需重复下载"); return; }
-  if(S.selected.has(href)) S.selected.delete(href); else S.selected.add(href);
-  const r=rowCache.get(href);
-  if(r) setRowState(r,href);
-  $("selCount").textContent=S.selected.size;
-}
-/* 预览 */
-let previewList=[],previewIdx=-1;
-function openPreviewAt(href){
-  previewList=filtered().filter(h=>extTypeOf(h)==="photo");
-  previewIdx=previewList.indexOf(href);
-  if(previewIdx<0) previewIdx=0;
-  showPreview();
-}
-function showPreview(){
-  const href=previewList[previewIdx];
-  if(!href) return;
-  const name=nameOf(href);
-  $("viewName").textContent=(previewIdx+1)+" / "+previewList.length+"  "+name;
-  const vi=$("viewImg");
-  vi.style.display="block";
-  vi.src=camUrl(href)+"?kind=thumbnail";
-  $("viewer").classList.add("show");
-}
-function prevPreview(){ if(previewIdx>0){ previewIdx--; showPreview(); } }
-function nextPreview(){ if(previewIdx<previewList.length-1){ previewIdx++; showPreview(); } }
-$("btnPrev").onclick=prevPreview;
-$("btnNext").onclick=nextPreview;
-/* ===== 备份 ===== */
-async function backup(){
-  const list=[...S.selected];
-  if(!list.length){ toast("请先选择要备份的照片"); return; }
-  await runBackup(list,false);
-}
-/* 断点续传队列 */
-function loadQueue(){ try{ return JSON.parse(localStorage.getItem("cam_queue")||"null"); }catch(e){ return null; } }
-function saveQueue(q){ localStorage.setItem("cam_queue",JSON.stringify(q)); }
-function clearQueue(){ localStorage.removeItem("cam_queue"); }
-function renderQueueBtn(){
-  const n=S.queue&&S.queue.pending?S.queue.pending.length:0;
-  const b=$("btnResume");
-  if(b){ b.style.display=n?"inline-block":"none"; b.textContent="继续备份（"+n+"）"; }
-}
-function normQueue(q){
-  if(!q||!Array.isArray(q.pending)) return null;
-  return q.pending.map(it=>typeof it==="string"?{href:it,offset:0}:it);
-}
-async function runBackup(files,auto){
-  if(S.busy) return;
-  const gen=(S.gen||0)+1; S.gen=gen;
-  S.busy=true;
-  S.stop=false;
-  S.paused=false;
-  $("btnStop").disabled=false; $("btnStop").textContent="停止";
-  S.progBytes=0; S.progTime=0; S.curSpeed="";
-  const spE0=$("dlSpeed"); if(spE0) spE0.textContent="";
-  const old=normQueue(S.queue)||[];
-  const map=new Map();
-  for(const it of old) map.set(it.href,it.offset||0);
-  for(const h of files) if(!map.has(h)) map.set(h,0);
-  const list=[...map.entries()];
-  S.queue={pending:list.map(([h,o])=>({href:h,offset:o})),ts:Date.now()};
-  saveQueue(S.queue);
-  S.dlItems=list.map(([h])=>({href:h,name:nameOf(h),state:"wait",err:""}));
-  S.dlOpen=true;
-  $("dlPanel").style.display="flex";
-  renderDl();
-  $("pBar").style.width="0%"; $("pNum").textContent=`0 / ${list.length} · 0%`;
-  $("pName").textContent="准备中…";
-  let done=0,fail=0,bytes=0;
-  const CONC=Math.min(Math.max(S.par||1,1),5);
-  S.effPar=CONC;
-  const queue=[...list];
-  let idx=0;
-  let active=0;
-  async function worker(){
-    while(idx<queue.length&&!S.stop){
-      if(S.paused){
-        $("pName").textContent="相机断开，等待恢复…";
-        const up=await probeCamera();
-        if(up){
-          S.paused=false;
-          log("相机已恢复，继续备份…","ok");
-          $("pName").textContent="继续备份…";
-        }else{
-          await sleep(3000);
-          continue;
-        }
-      }
-      if(active>=S.effPar){ await sleep(200); continue; }
-      active++;
-      const item=queue[idx++];
-      const href=item[0];
-      let off=item[1];
-      const name=nameOf(href);
-      const di=S.dlItems.find(d=>d.href===href);
-      let ok=false,errMsg="";
-      let lastB=-1,lastT=0;
-      for(let attempt=0;attempt<6&&!ok;attempt++){
-        if(di){ di.state="dl"; renderDl(); }
-        $("pName").textContent="正在下载 "+name+(off>0?"（续传 "+fmtSize(off)+"）":"");
-        try{
-          const saved=await fetchBlob(href,off,(b,t)=>{
-            const now=Date.now();
-            if(lastB<0){ lastB=b; lastT=now; }
-            else if(b>=lastB&&now-lastT>=2000){
-              const db=b-lastB;
-              const dt=now-lastT;
-              if(dt>=1500) S.curSpeed=fmtSize(Math.round(db*1000/dt))+"/s";
-              lastB=b; lastT=now;
-            }
-            const per=t>0?Math.min(1,b/t):0;
-            const pct=Math.round((done+fail+per)/list.length*100);
-            $("pBar").style.width=pct+"%";
-            $("pNum").textContent=`${done+fail+Math.floor(per)} / ${list.length} · ${fmtSize(bytes+b)}`;
-            const spE=$("dlSpeed"); if(spE) spE.textContent=S.curSpeed||"";
-          });
-          if(!saved.complete){
-            off=saved.offset||off;
-            item[1]=off;
-            S.queue={pending:queue.map(([h2,o2])=>({href:h2,offset:o2})),ts:Date.now()};
-            saveQueue(S.queue);
-            continue;
-          }
-          if((saved.bytes||0)===0){ await sleep(1200); continue; }
-          ok=true; done++; bytes+=saved.bytes||0;
-          S.sizes[name]=saved.bytes||0; saveSizes();
-          if(saved.time>0){ S.dates[name]=saved.time; saveDates(); }
-          else{ S.dates[name]=Date.now(); saveDates(); }
-          log(`已保存 ${name}（${fmtSize(saved.bytes||0)}${saved.verified?" · 校验通过":""}）`,"ok");
-          S.selected.delete(href);
-          S.backed.add(name); saveBacked();
-          rerenderThrottled();
-          if(di){ di.state="ok"; }
-        }catch(e){
-          errMsg=e.message||"未知错误";
-          if(isDisconnect(e.message)){
-            S.paused=true;
-            log("相机连接中断，已暂停备份，等待自动恢复…","warn");
-            await sleep(1200);
-            continue;
-          }
-          if(isBusy(e.message)){
-            if(S.effPar>1){
-              S.effPar=1;
-              log("相机不支持并发下载，已自动切换为「逐个备份」（最稳定）","warn");
-            }
-            await sleep(1500); continue;
-          }
-          log("保存失败 "+name+"："+e.message,"err");
-          break;
-        }
-      }
-      if(!ok){
-        fail++;
-        if(di){ di.state="fail"; di.err=errMsg; }
-      }
-      active--;
-      renderDl();
-      const pct=Math.round((done+fail)/list.length*100);
-      $("pBar").style.width=pct+"%";
-      $("pNum").textContent=`${done+fail} / ${list.length} · ${pct}%${bytes?" · "+fmtSize(bytes):""}`;
-    }
-  }
-  const ws=[];
-  for(let i=0;i<CONC&&i<queue.length;i++) ws.push(worker());
-  await Promise.all(ws);
-  if(gen!==S.gen) return;
-  S.busy=false;
-  render();
-  const remain=S.dlItems.filter(r=>r.state!=="ok").map(r=>({href:r.href,offset:0}));
-  if(S.stop){
-    S.stop=false;
-    if(remain.length){ S.queue={pending:remain,ts:Date.now()}; saveQueue(S.queue); }
-    else{ clearQueue(); S.queue=null; }
-    renderQueueBtn();
-    renderDl();
-    $("pName").textContent="已停止";
-    $("pNum").textContent=`成功 ${done} 个 · 未完成已记录，可继续`;
-    toast(`已停止备份：成功 ${done} 个，进度已保存`);
-    return;
-  }
-  const spE1=$("dlSpeed"); if(spE1) spE1.textContent="";
-  if(fail>0){
-    if(remain.length){ S.queue={pending:remain,ts:Date.now()}; saveQueue(S.queue); }
-    else{ clearQueue(); S.queue=null; }
-  }else{
-    clearQueue(); S.queue=null;
-  }
-  renderQueueBtn();
-  renderDl();
-  $("pName").textContent=fail>0?"备份完成（有失败）":"备份完成";
-  $("pNum").textContent=fail>0?`成功 ${done} · 失败 ${fail}（详情见列表）`:`成功 ${done} 个`;
-  toast(fail>0?`备份中断：成功 ${done} 个，失败 ${fail} 个（已记录，可继续）`:`备份完成：成功 ${done} 个`);
-  if(NATIVE&&window.CameraBridge&&window.CameraBridge.notifyBackupDone){
-    try{ window.CameraBridge.notifyBackupDone(done,fail); }catch(e){}
-  }
-  if(fail>0&&!NATIVE) log("提示：失败可能是相机未开启 CORS（相机菜单 CCAPI → CORS 设置 → 允许来源 *）","err");
-  setTimeout(()=>$("dlPanel").style.display="none",4000);
-  if(auto&&S.connected&&!S.stop){ try{ await scanLight(); }catch(e){} }
-}
-function renderDl(){
-  const box=$("dlList");
-  box.innerHTML="";
-  const items=S.dlItems||[];
-  for(const d of items){
-    const row=document.createElement("div");
-    row.className="dlitem";
-    const st=d.state==="wait"?'<span class="ds wait">排队中</span>'
-      :d.state==="dl"?'<span class="ds dl">下载中…</span>'
-      :d.state==="ok"?'<span class="ds ok">已完成</span>'
-      :'<span class="ds fail">失败：'+esc(d.err||"")+'</span>';
-    row.innerHTML='<span class="dn">'+esc(d.name)+'</span>'+st;
-    box.appendChild(row);
-  }
-  if(!items.length){
-    box.innerHTML='<div style="padding:12px;color:var(--sub);font-size:12px;text-align:center">暂无备份任务</div>';
-  }
-  updateDlFab();
-}
-function refreshKeepBtn(){
-  const b=$("btnKeep");
-  if(!b) return;
-  if(NATIVE&&window.CameraBridge&&window.CameraBridge.hasOverlayPermission&&window.CameraBridge.hasOverlayPermission()){
-    b.textContent="加白名单";
-    b.className="btn-sm btn-ghost ctl";
-    b.onclick=()=>{ try{ window.CameraBridge.openBatterySettings(); }catch(e){} };
-  }else{
-    b.textContent="开悬浮窗";
-    b.className="btn-sm btn-ghost ctl";
-    b.onclick=()=>{ try{ window.CameraBridge.openOverlaySettings(); }catch(e){} };
-  }
-}
-document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ refreshKeepBtn(); updateBgBanner(); } });
-function updateBgBanner(){
-  const b=$("bgBanner");
-  if(!b) return;
-  if(NATIVE&&window.CameraBridge&&window.CameraBridge.hasOverlayPermission){
-    let ok=false;
-    try{ ok=window.CameraBridge.hasOverlayPermission(); }catch(e){}
-    b.style.display=ok?"none":"flex";
-  }else{
-    b.style.display="none";
-  }
-}
-$("bgBannerGo").onclick=()=>{ try{ window.CameraBridge.openOverlaySettings(); }catch(e){} };
-$("bgBannerClose").onclick=()=>{ $("bgBanner").style.display="none"; };
-function updateDlFab(){
-  const fab=$("btnDlFab");
-  if(!fab) return;
-  const open=S.dlOpen&&$("dlPanel").style.display==="flex";
-  const has=!!(S.dlItems&&S.dlItems.length)||!!(S.queue&&S.queue.pending&&S.queue.pending.length);
-  fab.style.display=(!open&&has)?"flex":"none";
-  const q=normQueue(S.queue)||[];
-  const remain=q.length||(S.dlItems?S.dlItems.filter(r=>r.state!=="ok").length:0);
-  const b=$("dlFabBadge");
-  if(b) b.textContent=String(remain);
-}
-function openDlFab(){
-  if(!S.dlItems||!S.dlItems.length){
-    const q=normQueue(S.queue)||[];
-    if(q.length) S.dlItems=q.map(x=>({href:x.href,name:nameOf(x.href),state:"wait",err:""}));
-  }
-  S.dlOpen=true;
-  $("dlPanel").style.display="flex";
-  renderDl();
-  updateDlFab();
-}
-function toggleDlPanel(){
-  if(!S.dlItems||!S.dlItems.length) return;
-  S.dlOpen=!S.dlOpen;
-  $("dlPanel").style.display=S.dlOpen?"flex":"none";
-  updateDlFab();
-}
-$("btnDlFab").onclick=openDlFab;
-$("btnDlClose").onclick=()=>{ S.dlOpen=false; $("dlPanel").style.display="none"; updateDlFab(); };
-$("btnDlClear").onclick=()=>{
-  S.stop=true;
-  S.gen=(S.gen||0)+1;
-  S.busy=false;
-  S.dlItems=[]; S.dlOpen=false;
-  clearQueue(); S.queue=null;
-  $("btnStop").disabled=true; $("btnStop").textContent="停止";
-  $("dlPanel").style.display="none";
-  $("dlSpeed").textContent="";
-  renderQueueBtn(); renderDl();
-  toast("备份任务已清除");
-};
-$("btnStop").onclick=()=>{ if(S.busy){ S.stop=true; $("btnStop").disabled=true; $("btnStop").textContent="停止中…"; } };
-$("btnBackup").onclick=backup;
-$("btnViewClose").onclick=()=>$("viewer").classList.remove("show");
-$("btnCloseResult").onclick=()=>$("resultModal").classList.remove("show");
-/* ===== 事件驱动自动备份 =====
- * 相机 CCAPI 事件轮询：GET /ccapi/ver110/event/polling（ver110 为官方事件轮询功能族，端点由 topurlfordev 自报），
- * 按下快门文件写入后相机立即返回 addedcontents（秒级），实现拍照即同步。
- */
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let evtSeq=0;
-function nativeEventWatch(){
-  return new Promise((resolve,reject)=>{
-    const cbName="__evt_"+(++evtSeq);
-    window[cbName]=jsonStr=>{
-      try{ delete window[cbName]; }catch(e){}
-      resolve(String(jsonStr||""));
+      try { delete window[cbName]; } catch (e9) {}
+      if (rr.phase === "done") resolve({ complete: true, bytes: rr.bytes || 0, offset: rr.bytes || 0, verified: !!rr.verified, skipped: !!rr.skipped, time: rr.time || 0 });
+      else if (rr.phase === "busy") reject(new Error("相机忙 HTTP " + (rr.error || "")));
+      else reject(new Error(rr.error || "下载失败"));
     };
-    try{
-      const evPath=(S.evtPaths&&S.evtPaths.polling)||"/ccapi/ver110/event/polling";
-      const q=S.pollQuery||"?timeout=long";
-      window.CameraBridge.eventWatch(S.base+evPath+q,"window."+cbName);
-    }catch(e){
-      try{ delete window[cbName]; }catch(e2){}
+    try {
+      window.CameraBridge.downloadFresh(url, filename, expectSize > 0 ? expectSize : 0, cbName);
+    } catch (e) {
+      try { delete window[cbName]; } catch (e9) {}
       reject(e);
     }
   });
 }
-function nativeMonitorWatch(onFrame){
-  return new Promise((resolve)=>{
-    const cbName="__evt"+(++evtSeq)+"m";
-    window[cbName]=r=>{
-      const str=String(r==null?"":r);
-      if(str.charAt(0)==="{"){ try{ onFrame(str); }catch(e){} return; }
-      try{ delete window[cbName]; }catch(e){}
-      resolve(str);
-    };
-    const moPath=(S.evtPaths&&S.evtPaths.monitoring)||"/ccapi/ver100/event/monitoring";
-    try{ window.CameraBridge.monitorWatch(S.base+moPath,"window."+cbName); }
-    catch(e){ try{ delete window[cbName]; }catch(e2){} resolve("ERR"); }
-  });
+const S = {
+  cardPath: "",      // 相机卡路径（连接时从 /contents 探测得到，如 /ccapi/ver140/contents/card1）
+  ip: localStorage.getItem("cam_ip") || "",   // 留空 = 打开 App 自动查找相机（SSDP + 网段扫描）
+  port: localStorage.getItem("cam_port") || "8080",
+  scheme: localStorage.getItem("cam_scheme") === "https" ? "https" : "http",
+  auto: localStorage.getItem("cam_auto") !== "0",   // 拍照后自动备份（默认开）
+  autoAll: localStorage.getItem("cam_autoall") === "1",  // 连接后自动备份未备份文件（默认关）
+  timerS: Math.min(60, Math.max(1, parseFloat(localStorage.getItem("cam_timer_s")) || 5)), // 快速检测间隔（秒，仅无事件接口时兜底；默认 5，限制 1~60）
+  stop: false,      // 手动停止备份标志
+  curSpeed: "",   // 传输速度显示
+  base: "",
+  apiVer: "",        // 相机自报/探测出的 CCAPI 版本号（如 "ver140"），连接时解析
+  apiPrefix: "",     // 对应前缀（/ccapi/ver140）；camUrl 用它拼路径
+  files: [],        // 全部照片/视频 href
+  selected: new Set(),
+  filter: "all",    // all / photo / video / raw
+  sort: (function () {
+    const v = localStorage.getItem("cam_sort") || "date_desc";
+    return v === "size" ? "size_desc" : v;   // 兼容旧版「大小」只有降序的存储值
+  })(),  // 排序：date_desc/date_asc/name_asc/name_desc/size_desc/size_asc
+  visible: 60,      // 图库分批渲染数量（卡片数）
+  search: "",        // 文件名搜索关键词（非空时平铺展示）
+  closedGroups: loadNameSet("cam_gclosed"),   // 被用户折叠的日期分组（默认全部展开）
+  backed: loadBacked(),   // 已备份文件名（持久化，用于标记）
+  sizes: loadSizes(),     // 已备份文件大小 {name: bytes}（用于列表大小列与排序）
+  dates: loadDates(),     // 已备份文件拍摄时间 {name: ms}（MediaStore DATE_TAKEN，真实时间用于跨类型混合排序）
+  busy: false,
+  paused: false,    // 相机断开时暂停备份队列，恢复后自动续传
+  connected: false,
+  lastProgAt: 0,     // 最近一次下载进度时间（用于判断旧任务是否卡死）
+  deleted: loadNameSet("cam_deleted"),   // 曾备份、但本地已删除（标记「已删除」，可重新勾选下载）
+  broken: loadNameSet("cam_broken"),     // 本地有同名文件但大小与备份记录不符（「不完整」，可重下）
+  local: {},         // 最近一次核对得到的本地备份文件表 {name: size}
+  log: "",
+};
+function loadNameSet(key) { try { return new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch (e) { return new Set(); } }
+function saveNameSet(key, set) { localStorage.setItem(key, JSON.stringify([...set])); }
+function saveDeleted() { saveNameSet("cam_deleted", S.deleted); }
+function saveBroken() { saveNameSet("cam_broken", S.broken); }
+/* 相册里同名的历史重复副本「IMG_0001.JPG (1)」归并到基础名 IMG_0001.JPG */
+function localBaseName(k) { return String(k).replace(/\s*\(\d+\)(?=\.[^.]+$|$)/, ""); }
+function buildLocalMap(raw) {
+  const map = {};
+  for (const k in raw) {
+    const sz = Number(raw[k]) || 0;
+    if (sz <= 0) continue;
+    const base = localBaseName(k);
+    if (!map[base] || sz > map[base]) map[base] = sz;
+  }
+  return map;
 }
-async function processEventFrame(body,tag){
-  if(S._evtRetry>3000){ S._evtRetry=3000; try{ await scanLight(); }catch(e){} }
-  const obj=parseJsonStream(body)[0]||{};
-  const added=obj.addedcontents||[];
-  if(added.length){ log("EVT "+tag+"收到 "+added.length+" 个新文件，自动备份","ok"); await onNewFiles(added); }
-  if(Date.now()-(S.lastRecon||0)>15000){ S.lastRecon=Date.now(); try{ await scanLight(); }catch(e){} }
+async function loadLocalMap() {
+  try { return buildLocalMap(JSON.parse(String(window.CameraBridge.getLocalFiles() || "{}") || "{}")); }
+  catch (e) { return null; }
 }
-async function eventLoop(){
-  let mode=S.evtMode||(S.evtDead?"timer":"poll");
-  S._evtRetry=3000;
-  if(mode==="poll") log("EVT 事件轮询启动（"+((S.evtPaths&&S.evtPaths.polling)||"ver110 官方自报")+" "+(S.pollQuery||"?timeout=long")+"，按下快门秒级同步）","ok");
-  else if(mode==="monitor") log("EVT 事件流监听启动（"+((S.evtPaths&&S.evtPaths.monitoring)||"ver100 官方自报")+"，按下快门秒级同步）","ok");
-  else log("相机无官方事件端点，使用快速检测","warn");
-  try{
-    while(S.connected){
-      if(mode==="poll"){
-        let out="";
-        try{ out=String(await nativeEventWatch()||""); }catch(e){ out="ERR"; }
-        if(/^HTTP 404/.test(out)){
-          if(S.evtPaths&&S.evtPaths.monitoring){ mode="monitor"; log("event/polling 不可用（404），按官方改用 event/monitoring 事件流","warn"); continue; }
-          S.evtDead=true; mode="timer"; log("相机固件无事件接口（404），切换为快速检测","warn"); continue;
-        }
-        if(/^HTTP 400/.test(out)){
-          const chain={"?timeout=long":"?continue=on","?continue=on":"?timeout=immediately","?timeout=immediately":""};
-          if(Object.prototype.hasOwnProperty.call(chain,S.pollQuery)){
-            S.pollQuery=chain[S.pollQuery];
-            log("相机不支持当前轮询参数，按官方枚举改用 "+(S.pollQuery||"无参 polling"),"warn");
-          }
-          continue;
-        }
-        if(/^HTTP 50[234]/.test(out)){
-          log("相机繁忙（"+out+"），稍后继续监听","err");
-          S._evtRetry=Math.min(S._evtRetry*2,30000);
-          await sleep(S._evtRetry);
-          continue;
-        }
-        if(out==="TIMEOUT"||/^ERR/.test(out)){ await sleep(1000); continue; }
-        const body=out.trim();
-        if(body.length>2&&body!=="{}") await processEventFrame(body,"轮询");
-      }else if(mode==="monitor"){
-        let out="";
-        try{ out=String(await nativeMonitorWatch(frame=>{ processEventFrame(frame,"事件流"); })||""); }
-        catch(e){ out="ERR"; }
-        if(/^HTTP 404/.test(out)){
-          if(S.evtPaths&&S.evtPaths.polling){ mode="poll"; log("event/monitoring 不可用（404），按官方改用 event/polling","warn"); continue; }
-          S.evtDead=true; mode="timer"; log("事件流 monitoring 不可用（404），使用快速检测","warn"); continue;
-        }
-        if(/^HTTP 50[234]/.test(out)){
-          log("相机繁忙（"+out+"），稍后继续监听","err");
-          S._evtRetry=Math.min(S._evtRetry*2,30000);
-          await sleep(S._evtRetry);
-          continue;
-        }
-        if(out==="STOPPED"){ await sleep(500); continue; }
-        if(out==="CLOSED"||out==="TIMEOUT"||/^ERR/.test(out)){ await sleep(2500); continue; }
-        if(out.charAt(0)==="{") await processEventFrame(out,"事件流");
-      }else{
-        await sleep(S.timerS*1000);
-        if(!S.connected||S.busy) continue;
-        await scanLight();
+/* 本地已备份审查（双向核对）：
+ *  - 本地有同名文件且大小与备份记录一致 → 已备份
+ *  - 本地有同名文件但大小不符（0 字节 / 半截） → 「不完整」，解除已备份，可重下（下载前自动清掉坏文件）
+ *  - 本地没有同名文件但曾备份过 → 「已删除」，解除已备份并显式标记，可重新勾选下载
+ *  - 本地没有且从未备份过 → 未备份
+ * 一次桥调用 getLocalFiles() 拿回 CanonBackup 目录全部文件表，比逐文件跨桥快得多。 */
+async function markLocalBacked() {
+  if (!NATIVE || !window.CameraBridge) return;
+  if (!S.files.length) return;
+  const local = await loadLocalMap();
+  if (!local) return;
+  S.local = local;
+  log("正在核对本地备份（已删除 / 不完整 / 已备份 自动识别）…", "ok");
+  let ch = 0, marked = 0, delN = 0, badN = 0;
+  for (const f of S.files) {
+    const nm = nameOf(f);
+    const sz = local[nm] || 0;   // -1 表示旧桥只知道存在
+    const recSize = S.sizes[nm] || 0;
+    const wasBacked = S.backed.has(nm), wasDel = S.deleted.has(nm), wasBad = S.broken.has(nm);
+    if (sz > 0 || sz === -1) {
+      if (sz > 0 && recSize > 0 && sz !== recSize) {
+        // 本地有同名文件但大小与当初备份记录不一致（旧版残留半截）→ 不完整
+        if (wasBacked) { S.backed.delete(nm); ch++; }
+        if (wasDel) { S.deleted.delete(nm); ch++; }
+        if (!wasBad) { S.broken.add(nm); ch++; badN++; }
+      } else {
+        if (!wasBacked) { S.backed.add(nm); S.selected.delete(f); ch++; marked++; }
+        if (wasDel) { S.deleted.delete(nm); ch++; }
+        if (wasBad) { S.broken.delete(nm); ch++; }
+      }
+    } else {
+      // 本地不存在
+      if (wasBacked || recSize > 0) {
+        if (wasBacked) { S.backed.delete(nm); ch++; delN++; }
+        if (wasBad) { S.broken.delete(nm); ch++; }
+        if (!wasDel) { S.deleted.add(nm); ch++; if (!wasBacked) delN++; }
+      } else if (wasBad) {
+        S.broken.delete(nm); ch++;
       }
     }
-  }finally{
-    try{
-      const ep=mode==="monitor"?(S.evtPaths&&S.evtPaths.monitoring):(S.evtPaths&&S.evtPaths.polling);
-      if(ep&&window.CameraBridge&&window.CameraBridge.stopEvent) window.CameraBridge.stopEvent(mode,S.base+ep);
-    }catch(e){}
+  }
+  if (ch) {
+    saveBacked(); saveDeleted(); saveBroken();
+    log(`本地核对完成：已备份 ${S.files.filter(f => S.backed.has(nameOf(f))).length} 个` +
+        (delN ? ` · 已删除 ${delN} 个（可重新勾选下载）` : "") +
+        (badN ? ` · 不完整 ${badN} 个（已解除已备份，可重下）` : ""), "ok");
+    render();
   }
 }
-function parseJsonStream(s){
-  const out=[];
-  let i=0;
-  while(i<s.length){
-    if(s[i]==="{"){
-      let depth=0,j=i;
-      for(;j<s.length;j++){
-        if(s[j]==="{") depth++;
-        else if(s[j]==="}"){ depth--; if(depth===0){ j++; break; } }
-      }
-      try{ out.push(JSON.parse(s.slice(i,j))); }catch(e){}
-      i=j;
-    }else i++;
+function loadBacked() { try { return new Set(JSON.parse(localStorage.getItem("cam_backed") || "[]")); } catch (e) { return new Set(); } }
+function saveBacked() { localStorage.setItem("cam_backed", JSON.stringify([...S.backed])); }
+/* 备份成功后即时刷新列表分组（400ms 节流：并发下载时避免每文件整表重建） */
+let __rerenderT = 0;
+function rerenderThrottled() {
+  const now = Date.now();
+  if (now - __rerenderT > 400) { __rerenderT = now; render(); }
+}
+function loadSizes() { try { return JSON.parse(localStorage.getItem("cam_sizes") || "{}"); } catch (e) { return {}; } }
+function saveSizes() { localStorage.setItem("cam_sizes", JSON.stringify(S.sizes)); }
+function loadDates() { try { return JSON.parse(localStorage.getItem("cam_dates") || "{}"); } catch (e) { return {}; } }
+function saveDates() { localStorage.setItem("cam_dates", JSON.stringify(S.dates)); }
+function saveClosedGroups() { saveNameSet("cam_gclosed", S.closedGroups); }
+function loadScanCache() { try { return new Set(JSON.parse(localStorage.getItem("cam_scan") || "")); } catch (e) { return new Set(); } }
+function saveScanCache(set) { localStorage.setItem("cam_scan", JSON.stringify([...set])); }
+/* 从系统 MediaStore 一次拉回所有 CanonBackup 文件的拍摄时间（EXIF DATE_TAKEN，CR3 用保存时刻近似），
+ * 让"谁最新排最前"在照片/RAW/视频之间真正按拍摄时间混排（不再按文件名数字近似）。 */
+async function refreshDates() {
+  if (!NATIVE || typeof window.CameraBridge.getBackedTimes !== "function") return;
+  try {
+    const raw = String(window.CameraBridge.getBackedTimes() || "{}");
+    const map = JSON.parse(raw);
+    let ch = 0;
+    for (const k in map) if (map[k] > 0 && S.dates[k] !== map[k]) { S.dates[k] = map[k]; ch++; }
+    if (ch) { saveDates(); render(); }
+  } catch (e) { }
+}
+function extTypeOf(href) { return EXT_TYPE["." + nameOf(href).split(".").pop().toLowerCase()] || "file"; }
+/* 排序：优先用已备份文件的真实拍摄时间（MediaStore DATE_TAKEN）——照片/RAW/视频按拍摄先后混排；
+ * 无时间戳（尚未备份的新文件）desc 时置顶、asc 时置底，内部兜底键：
+ * 视频取 clip 序号（A_xxxxCyyy，不再用巨大日期数字避免视频永远置顶），照片取快门序号。
+ * 忽略扩展名：同一张照片的 CR3 与 JPG 排序键相同，保证成对相邻混排，不再按扩展名分列。 */
+function nameNum(name) { const m = name.replace(/\.[^.]+$/, "").match(/\d+/g); if (!m) return 0; return parseInt(m.join(""), 10) || 0; }
+function nameKey(name) { return name.replace(/\.[^.]+$/, ""); }
+/* 拍摄日期分组键：有真实时间的归入 今天/昨天/YYYY-MM-DD，没有时间戳（未备份）的归入「未备份」组 */
+function pad2(n) { return String(n).padStart(2, "0"); }
+function dateKeyFromTs(t) {
+  const d = new Date(t);
+  const ymd = d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  const now = new Date();
+  const ty = now.getFullYear() + "-" + pad2(now.getMonth() + 1) + "-" + pad2(now.getDate());
+  if (ymd === ty) return "今天";
+  const yd = new Date(now.getTime() - 86400000);
+  const yy = yd.getFullYear() + "-" + pad2(yd.getMonth() + 1) + "-" + pad2(yd.getDate());
+  if (ymd === yy) return "昨天";
+  return ymd;
+}
+function buildGroupHead(key, count, open) {
+  const d = document.createElement("div");
+  const needAct = (key === "未备份" || key === "已删除" || key === "不完整");
+  d.className = "ggrphead" + (needAct ? " nb" : "") + (open ? " open" : " closed");
+  d.innerHTML = `<span class="garr">▾</span><span class="gname">${esc(key)}</span><span class="gcnt">${count} 项</span>`;
+  d.onclick = () => {
+    if (S.closedGroups.has(key)) S.closedGroups.delete(key); else S.closedGroups.add(key);
+    saveClosedGroups();
+    render();
+  };
+  return d;
+}
+const $ = id => document.getElementById(id);
+
+/* ===== 小工具 ===== */
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = "none", 2600); }
+/* 错误分类：网络断开（暂停等待恢复）vs 相机忙（退避重试） */
+function isDisconnect(msg) {
+  return /ConnectException|failed to connect|UnknownHost|connection aborted|connection reset|Software caused|refused/i.test(msg || "");
+}
+function isBusy(msg) {
+  return /busy|502|503|504|429|timed out|timeout/i.test(msg || "");
+}
+/* 轻量探活：相机 /contents 返回 200 且非空即认为恢复（6s 短超时，不阻塞队列） */
+async function probeCamera() {
+  // 走异步桥（后台线程），避免旧实现的同步调用在相机离线时冻结 UI
+  try {
+    const b = await apiText(camUrl("/contents"));
+    return String(b || "").length > 0;
+  } catch (e) { return false; }
+}
+/* 日志统一转义后再写入 innerHTML：错误文本/文件名/SSDP 设备名都来自外部（相机或局域网设备），不能当 HTML 解析 */
+function log(msg, cls) {
+  const safe = esc(String(msg == null ? "" : msg)).replace(/\n/g, "<br>");
+  S.log = (cls ? `<span class="${cls}">${safe}</span>` : safe) + "\n" + S.log;
+  $("log").innerHTML = S.log;
+}
+function esc(s) { return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function nameOf(href) { return href.split("/").pop(); }
+function setDot(cls) { const d = $("dot"); d.className = "dot" + (cls ? " " + cls : ""); }
+
+/* ===== 路径构造 =====
+ * 官方 CCAPI：http(s)://相机IP:端口/ccapi/verXYZ/...
+ * 版本号不能写死：不同机型支持的版本段不同（ver100/110/120/130/140），连接时用 resolveApiSupport()
+ * 从 GET /ccapi（AVF 机型用 /ccapi/ver100/topurlfordev）自报清单解析出支持 /contents 的最高版本，
+ * 存入 S.apiPrefix。camUrl 接收相机绝对路径（/ccapi/ver140/...）或相对路径（/contents）并拼成完整 URL。
+ */
+function toContentPath(u) {
+  // v100 返回绝对 URL（http://ip:port/ccapi/...），v110+ 返回相对 path；统一成以 /ccapi 开头的 path
+  if (!u || typeof u !== "string") return "";
+  const s = u.trim();
+  if (/^https?:\/\//i.test(s)) {
+    const m = s.match(/^https?:\/\/[^/]+(\/.*)?$/i);
+    return m ? (m[1] || "/") : "";
+  }
+  return s.startsWith("/") ? s : "";
+}
+function camUrl(p) {
+  if (/^https?:\/\//i.test(p)) return p;   // 已是完整 URL（如 v100 的 url 字段/事件自报绝对地址）
+  if (!p.startsWith("/ccapi/")) p = (S.apiPrefix || "/ccapi/ver140") + (p.startsWith("/") ? p : "/" + p);
+  return S.base + p;
+}
+function camThumbUrl(p) { return camUrl(p) + "?kind=thumbnail"; }   // CCAPI 官方缩略图接口（参考仓库实测可用）
+function applyModeUI(init) {
+  $("ipLabel").textContent = "相机 IP";
+  $("inpIp").placeholder = "留空自动查找（如 192.168.1.1）";
+  if (!init) $("inpPort").value = S.scheme === "https" ? "443" : "8080";
+  $("hintCors").style.display = "none";
+}
+
+/* ===== 相机 API =====
+ * 注意：apiText/listDir 接收的是"完整请求 URL"（camUrl 的产物），
+ * 不再对其二次 camUrl，否则路径会被重复拼接导致 404、列表扫不出来。
+ */
+async function apiText(url) {
+  if (!/^https?:\/\//i.test(url)) url = camUrl(url);
+  if (NATIVE) {
+    const b = await nativeGet(url);
+    return String(b === undefined || b === null ? "" : b);
+  }
+  const r = await fetch(url, { headers: { "Accept": "application/json" } });
+  if (!r.ok) throw new Error("HTTP " + r.status + " — " + url);
+  return r.text();
+}
+function parsePageBody(body) {
+  const t = (body || "").trim();
+  if (!t) return [];
+  const out = [];
+  for (const obj of parseJsonStream(t)) {
+    const p = obj && (obj.path || obj.url);
+    if (Array.isArray(p)) for (const x of p) { const pp = toContentPath(x); if (pp) out.push(pp); }
   }
   return out;
 }
-/* 轻量增量扫描 */
-const dirCache=window.__dirCache||(window.__dirCache={dirs:[],last:0});
-async function refreshFileDirs(){
-  const stack=[S.cardPath],dirs=[];
-  let hops=0;
-  while(stack.length&&hops<8){
-    const d=stack.shift();
-    let paths=[];
-    try{ paths=await listDirFlat(camUrl(d)); }catch(e){ continue; }
-    await sleep(60);
-    hops++;
-    const subs=[];
-    for(const href of paths){
-      const n=nameOf(href);
-      if(!n.includes(".")){ subs.push(href); continue; }
-      if(BACKUP_EXTS.includes("."+n.split(".").pop().toLowerCase())&&!dirs.includes(d)) dirs.push(d);
+/* 读取相机自报的 API 清单（官方 4.2）并确定：
+ *  - S.apiPrefix / S.apiVer：支持 /contents 的最高版本（/ccapi 或 /ccapi/ver100/topurlfordev 自报，两接口都失败时按版本探测兜底）
+ *  - S.evtPaths / S.evtMode / S.pollQuery：官方事件端点与轮询参数
+ *    官方 polling 参数：v100 只有 ?continue=on|off；v110+ 只有 ?timeout=immediately|short|long（long≈30s，short≈10s） */
+async function resolveApiSupport() {
+  let obj = null, via = "";
+  try {
+    const a = JSON.parse(await apiText(S.base + "/ccapi"));
+    if (a && typeof a === "object" && !Array.isArray(a)) { obj = a; via = "/ccapi"; }
+  } catch (e) {
+    // 网络不通/超时：不继续探测其他端点，直接交给连接流程报错（避免离线时多等一轮超时）
+    if (isDisconnect(e.message) || /timeout/i.test(e.message || "")) throw e;
+  }   /* 非 AVF 机型才有 /ccapi；AVF 机型 404 走 topurlfordev */
+  if (!obj) {
+    try {
+      const t = JSON.parse(await apiText(S.base + "/ccapi/ver100/topurlfordev"));
+      if (t && typeof t === "object" && !Array.isArray(t)) { obj = t; via = "topurlfordev"; }
+    } catch (e) {
+      if (isDisconnect(e.message) || /timeout/i.test(e.message || "")) throw e;
+      obj = null;
     }
-    stack.push(...subs);
   }
-  return dirs;
-}
-async function scanLight(){
-  if(!S.cardPath||S.scanning||S.busy) return;
-  S.scanning=true;
-  try{
-    const now=Date.now();
-    if(!dirCache.dirs.length||now-dirCache.last>30000){
-      dirCache.last=now;
-      try{ dirCache.dirs=await refreshFileDirs(); }catch(e){}
-    }
-    const added=[];
-    for(const dir of dirCache.dirs){
-      let paths=[];
-      try{ paths=await listDirFlat(camUrl(dir)); }catch(e){ continue; }
-      await sleep(80);
-      for(const href of paths){
-        const n=nameOf(href);
-        if(!n.includes(".")||!BACKUP_EXTS.includes("."+n.split(".").pop().toLowerCase())) continue;
-        if(!S.files.includes(href)) added.push(href);
+  let bestVer = 0, bestPrefix = "";
+  const evPaths = { monitoring: null, polling: null, pollVer: "" };
+  const evs = [], cnt = [];
+  if (obj) {
+    for (const [ver, eps] of Object.entries(obj)) {
+      if (!Array.isArray(eps)) continue;
+      cnt.push(ver + ":" + eps.length);
+      for (const ep of eps) {
+        if (!ep) continue;
+        const p = toContentPath(ep.path || ep.url || "");
+        if (!p) continue;
+        const mv = p.match(/^\/ccapi\/ver(\d+)\//);
+        const vn = mv ? parseInt(mv[1], 10) : 0;
+        if (/\/contents\/?$/.test(p) && ep.get !== false && vn > bestVer) { bestVer = vn; bestPrefix = "/ccapi/ver" + mv[1]; }
+        if (p.includes("event/monitoring")) evPaths.monitoring = p;
+        else if (p.includes("event/polling")) {
+          evPaths.polling = p;
+          evPaths.pollVer = mv ? ("ver" + mv[1]) : "";
+        }
+        if (p.includes("event")) evs.push(ver + " " + p);
       }
     }
-    if(added.length){
-      log(`检测到 ${added.length} 个新文件，自动同步…`,"ok");
-      S.files=S.files.concat(added);
-      S.visible=Math.max(S.visible,50);
-      render();
-      if(S.auto) await runBackup(added,true);
+  }
+  if (bestPrefix) {
+    S.apiVer = "ver" + bestVer; S.apiPrefix = bestPrefix;
+    log("CCAPI 能力清单（" + via + "）：" + cnt.join(" ") + "；内容版本 " + S.apiVer + (evs.length ? "；事件端点: " + evs.join(" | ") : "；事件端点: 无"), "ok");
+  } else {
+    // 清单拿不到：按官方版本段从高到低探测 /contents（仅 404/400/405 才继续降，遇到忙/网络问题立即停）
+    for (const v of [140, 130, 120, 110, 100]) {
+      const pref = "/ccapi/ver" + v;
+      try {
+        const b = await apiText(S.base + pref + "/contents");
+        if (b && String(b).trim()) { bestPrefix = pref; bestVer = v; break; }
+      } catch (e) {
+        if (!/HTTP (404|400|405)/.test(e.message || "")) break;
+      }
     }
-  }catch(e){
-    if(!S.connected) return;
-  }finally{
-    S.scanning=false;
+    if (bestPrefix) {
+      S.apiVer = "ver" + bestVer; S.apiPrefix = bestPrefix;
+      log("CCAPI 能力清单不可用，按版本探测确定内容版本 " + S.apiVer, "warn");
+    } else {
+      log("无法确定 CCAPI 版本（/ccapi 与 topurlfordev 均失败）", "err");
+    }
+  }
+  S.evtPaths = evPaths;
+  // 官方 EventMethod 选择：polling 端点版本 >= ver110 → ?timeout=long（≈30s 服务端挂起）；ver100 → ?continue=on
+  const pv = parseInt(String(evPaths.pollVer || "ver100").replace("ver", ""), 10) || 100;
+  S.pollQuery = pv >= 110 ? "?timeout=long" : "?continue=on";
+  if (evPaths.polling) {
+    S.evtMode = "poll"; S.evtDead = false;
+    log("官方事件通道：event/polling（" + evPaths.polling + "，" + S.pollQuery.slice(1) + "，按下快门秒级同步）", "ok");
+  } else if (evPaths.monitoring) {
+    S.evtMode = "monitor"; S.evtDead = false;
+    log("官方事件通道：event/monitoring（" + evPaths.monitoring + "，流式秒级同步）", "ok");
+  } else {
+    S.evtMode = "timer"; S.evtDead = true;
+    log("未获取到官方事件端点（能力清单为空或失败），使用快速检测", "warn");
   }
 }
-window.__bgTick=function(){
-  if(!S.connected||S.busy||S.scanning) return;
-  if(!document.hidden) return;
-  if(Date.now()-(window.__lastBgTick||0)<800) return;
-  window.__lastBgTick=Date.now();
+async function listDir(url) {
+  // 官方规范（CCAPI Reference 4.7.3）：裸路径请求 = kind=list 第 1 页（单页最多 100 条）；
+  // 目录恰好满 100 条时用 ?kind=number 获取总页数 pagenumber，再 ?kind=list&page=N 逐页取。
+  // 页数缓存避免每次扫描重复探测；不支持分页时返回单页，行为与之前一致。
+  const pageCache = window.__pageCache || (window.__pageCache = {});
+  const key = String(url);
+  const page1 = parsePageBody(await apiText(url));
+  if (!page1.length || page1.length < 100) return page1;
+  let pages = pageCache[key];
+  if (!pages) {
+    try {
+      const o = parseJsonStream(await apiText(url + "?kind=number"))[0] || {};
+      const pn = parseInt(o.pagenumber, 10);
+      pages = (!isNaN(pn) && pn >= 1) ? pn : 1;
+    } catch (e) { pages = 1; }
+    pageCache[key] = pages;
+  }
+  if (pages <= 1) return page1;
+  const all = page1.slice();
+  for (let p = 2; p <= pages && p <= 30; p++) {
+    try {
+      const pg = parsePageBody(await apiText(url + "?kind=list&page=" + p));
+      if (!pg.length) break;
+      all.push(...pg);
+    } catch (e) { break; }
+  }
+  return all;
+}
+/* 兼容单 JSON 与多个 JSON 对象直接拼接（chunked 式）的解析 */
+function parseJsonStream(text) {
+  const out = [];
+  let off = 0;
+  while (off < text.length) {
+    while (off < text.length && /\s/.test(text[off])) off++;
+    if (off >= text.length) break;
+    let depth = 0, inStr = false, esc = false, end = -1;
+    for (let i = off; i < text.length; i++) {
+      const c = text[i];
+      if (inStr) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"') { inStr = true; continue; }
+      if (c === "{") depth++;
+      else if (c === "}") { depth--; if (depth === 0) { end = i + 1; break; } }
+    }
+    if (end === -1) break;
+    try { out.push(JSON.parse(text.slice(off, end))); } catch (e) { break; }
+    off = end;
+  }
+  return out;
+}
+async function listAll(rootUrl, onDir) {
+  const files = [];
+  const dirs = [];   // 直接包含文件的目录（用于缓存与增量 kind=number 核对）
+  const queue = [rootUrl];
+  let failN = 0;
+  while (queue.length) {
+    const cur = queue.pop();   // 完整请求 URL
+    const curPath = cur.startsWith(S.base) ? cur.slice(S.base.length) : cur;
+    let paths = [];
+    try { paths = await listDir(cur); failN = 0; }
+    catch (e) {
+      if (!S.connected) throw e;
+      failN++;
+      log("目录读取失败 " + cur + "：" + e.message, "err");
+      if (failN >= 3) throw new Error("相机响应中断（连续 3 个目录失败），请稍后重试");
+      await sleep(800);
+      continue;
+    }
+    if (onDir) { try { onDir(queue.length + 1); } catch (e9) {} }
+    for (const href of paths) {
+      const name = nameOf(href);
+      if (name.includes(".")) {
+        files.push(href);
+        if (!dirs.includes(curPath)) dirs.push(curPath);
+      }
+      else queue.push(camUrl(href));   // 子目录：相机绝对路径 → 完整请求 URL
+    }
+    // 官方未要求目录间延时：只读列举很轻，去掉固定 250ms 等待，扫描提速（相机忙时由请求自身重试兜底）
+  }
+  return { files, dirs };
+}
+
+/* ===== 自动查找相机（无需手动输入 IP） =====
+ * 原生层 discoverCamera：① 上次成功过的 IP 直接探活 → ② 官方 UPnP/SSDP（M-SEARCH）发现
+ * → ③ 同网段（/24）并发扫描兜底（相机热点 AP 模式 / 路由器 DHCP 都能找到）。 */
+let __discSeq = 0;
+function discoverCameras(scheme, port, hintIp) {
+  return new Promise(resolve => {
+    if (!NATIVE || typeof window.CameraBridge.discoverCamera !== "function") { resolve([]); return; }
+    const cbName = "__dscb_" + (++__discSeq);
+    let settled = false;
+    const finish = list => { if (settled) return; settled = true; try { delete window[cbName]; } catch (e) { } resolve(list || []); };
+    window[cbName] = jsonStr => {
+      try {
+        const r = JSON.parse(jsonStr);
+        finish((r && Array.isArray(r.devices)) ? r.devices : []);
+      } catch (e) { finish([]); }
+    };
+    // 兜底超时：原生发现最长约 18s（SSDP 2.5s + 两轮网段扫描各 8s），留余量 24s
+    setTimeout(() => finish([]), 24000);
+    try { window.CameraBridge.discoverCamera(scheme || "http", String(port || ""), hintIp || "", cbName); }
+    catch (e) { finish([]); }
+  });
+}
+function showFound(list) {
+  const box = $("foundBox");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!list || !list.length) { box.style.display = "none"; return; }
+  box.style.display = "flex";
+  const tip = document.createElement("span");
+  tip.className = "ftip";
+  tip.textContent = list.length > 1 ? `找到 ${list.length} 台相机，点一台直接连接：` : "找到相机：";
+  box.appendChild(tip);
+  for (const d of list) {
+    const b = document.createElement("button");
+    b.className = "fchip";
+    const nm = String(d.name || d.model || "Canon 相机").replace(/\s+/g, " ").trim();
+    b.textContent = `${nm} · ${d.ip}:${d.port}`;
+    b.onclick = () => {
+      $("inpIp").value = d.ip;
+      $("inpPort").value = String(d.port || (d.scheme === "https" ? 443 : 8080));
+      if ($("selScheme")) $("selScheme").value = d.scheme === "https" ? "https" : "http";
+      if (!S.connected) connect();
+    };
+    box.appendChild(b);
+  }
+}
+async function findAndPickCamera(scheme, port) {
+  if (S.discBusy) return null;
+  S.discBusy = true;
+  try {
+    log("正在自动查找局域网内的佳能相机（SSDP + 网段扫描）…", "ok");
+    // 上次成功过的地址作为优先探测提示，命中即秒回
+    const list = await discoverCameras(scheme, port, S.ip || "");
+    if (!list.length) {
+      log("自动查找：未发现相机响应（SSDP 无应答，同网段也未探测到 CCAPI 服务）", "err");
+      showFound([]);
+      return null;
+    }
+    // 上次地址优先，其次 SSDP，最后网段扫描
+    const rank = d => d.via === "hint" ? 0 : d.via === "ssdp" ? 1 : 2;
+    list.sort((a, b) => rank(a) - rank(b));
+    showFound(list);
+    const d = list[0];
+    const viaTxt = d.via === "ssdp" ? "SSDP" : d.via === "hint" ? "上次地址" : "网段扫描";
+    const desc = `${d.name || d.model || "Canon 相机"}（${d.scheme || scheme}://${d.ip}:${d.port}，${viaTxt}）`;
+    if (list.length > 1) log(`发现 ${list.length} 台相机，默认连接 ${desc}；如不对可在设置里点选其他相机`, "ok");
+    else log(`发现相机：${desc}`, "ok");
+    return d;
+  } finally { S.discBusy = false; }
+}
+/* ===== 连接信息持久缓存（第一次连上后记住版本/事件端点/清单） =====
+ * 下次打开 App：直接按保存的 IP/端口/协议 + API 版本连相机（跳过 SSDP/网段查找与 /ccapi 能力识别）；
+ * 连同文件清单、目录计数一起缓存，重连后先瞬时展示旧清单，后台只做增量核对（kind=number）。
+ * 只有连不上、换卡/换目录，或用户手动点「刷新」时才全量扫描。 */
+const dirCache = window.__dirCache || (window.__dirCache = { dirs: [], last: 0 });
+const CAM_CACHE_KEY = "cam_cache_v1";
+function loadCamCache() {
+  try { const o = JSON.parse(localStorage.getItem(CAM_CACHE_KEY) || "null"); return (o && o.base) ? o : null; } catch (e) { return null; }
+}
+function saveCamCache(extra) {
+  try {
+    const prev = loadCamCache() || {};
+    const o = Object.assign({}, prev, extra || {});
+    o.base = S.base; o.apiPrefix = S.apiPrefix; o.apiVer = S.apiVer;
+    o.evtPaths = S.evtPaths; o.pollQuery = S.pollQuery; o.evtMode = S.evtMode; o.evtDead = !!S.evtDead;
+    o.cardPath = S.cardPath; o.ts = Date.now();
+    localStorage.setItem(CAM_CACHE_KEY, JSON.stringify(o));
+  } catch (e) { /* 存储满/隐私模式：忽略缓存失败 */ }
+}
+function applyCachedInventory(c) {
+  if (!c || !Array.isArray(c.files)) return false;
+  S.files = c.files.slice();
+  S.dirCounts = (c.counts && typeof c.counts === "object") ? Object.assign({}, c.counts) : {};
+  S.noNum = !!c.noNum;
+  dirCache.dirs = Array.isArray(c.dirs) ? c.dirs.slice() : [];
+  dirCache.last = Date.now();
+  S.selected.clear(); S.visible = 60;
+  tileCache.clear(); thumbState.clear();
+  if (thumbObs) { try { thumbObs.disconnect(); } catch (e) { } thumbObs = null; }
+  $("secFiles").style.display = "block";
+  render();
+  return true;
+}
+/* 探测 contents 根（验证连通 + 拿存储卡路径）；只对 502/503/504 做短重试，超时/离线直接失败以便快速回退自动查找 */
+async function probeContentsBody(tries) {
+  const n = Math.max(1, tries || 2);
+  let lastErr = null;
+  for (let i = 0; i < n; i++) {
+    try {
+      const body = await apiText(camUrl("/contents"));
+      if (body && String(body).trim()) return body;
+      throw new Error("相机返回空响应");
+    } catch (e) {
+      lastErr = e;
+      if (/502|503|504/i.test(e.message || "") && i < n - 1) {
+        log("相机忙（" + (e.message || e) + "），重试 " + (i + 1) + "/" + (n - 1) + "…", "err");
+        await sleep(1000);
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw lastErr || new Error("相机无响应");
+}
+/* 打开 App 自动连接：优先上次地址（直接连，不查找）→ 失败才走 SSDP/网段查找，全程无需手动输入 IP */
+async function autoConnect() {
+  if (S.connected || S.connecting || S.discBusy || S.busy) return;
+  if (!NATIVE) return;
+  S.connecting = true;
+  S._lastAutoConn = Date.now();
+  const btn = $("btnConnect");
+  try {
+    setDot(""); $("headStatus").textContent = "连接中…";
+    btn.disabled = true; btn.textContent = "连接中…";
+    const scheme = ($("selScheme") && $("selScheme").value === "https") ? "https" : "http";
+    const port = ($("inpPort").value || "").trim() || (scheme === "https" ? "443" : "8080");
+    // ① 已保存的相机地址：跳过查找，直接连接（连上即结束，省掉 SSDP/网段扫描与能力识别）
+    const savedIp = (S.ip || $("inpIp").value || "").trim();
+    if (savedIp) {
+      $("inpIp").value = savedIp;
+      if (!$("inpPort").value.trim()) $("inpPort").value = port;
+      S.connecting = false;
+      await connect();
+      if (S.connected) return;
+      log("上次保存的相机地址连接失败，改为自动查找…", "warn");
+      S.connecting = true;
+      btn.disabled = true; btn.textContent = "查找相机中…";
+      setDot(""); $("headStatus").textContent = "查找相机中…";
+    }
+    // ② 没有历史地址 / 直连失败：自动查找
+    const d = await findAndPickCamera(scheme, port);
+    if (!d) {
+      setDot(""); $("headStatus").textContent = "未找到相机";
+      btn.disabled = false; btn.textContent = "连接相机";
+      return;
+    }
+    $("inpIp").value = d.ip;
+    $("inpPort").value = String(d.port || port);
+    if ($("selScheme")) $("selScheme").value = d.scheme === "https" ? "https" : "http";
+    S.connecting = false;
+    await connect();
+  } catch (e) {
+    log("自动连接失败：" + ((e && e.message) || e), "err");
+    btn.disabled = false; btn.textContent = "连接相机";
+  } finally { S.connecting = false; }
+}
+
+/* ===== 连接 ===== */
+async function connect() {
+  if (S._inConnect) return;
+  if (S.busy) { toast("备份进行中，请先停止或等备份完成"); return; }
+  S._inConnect = true;
+  const btn = $("btnConnect");
+  const schEl = $("selScheme");
+  let scheme = (schEl && schEl.value === "https") ? "https" : "http";
+  let port = ($("inpPort").value || "").trim() || (scheme === "https" ? "443" : "8080");
+  let ip = $("inpIp").value.trim();
+  if (!ip) {
+    // 没填 IP：App 版自动查找相机并连接（网页版受浏览器 CORS 限制，只能手填）
+    if (!NATIVE) { toast("请先填写相机 IP"); $("inpIp").focus(); S._inConnect = false; return; }
+    btn.disabled = true; btn.textContent = "查找相机中…";
+    setDot(""); $("headStatus").textContent = "查找相机中…";
+    $("hintCors").style.display = "none";
+    const d = await findAndPickCamera(scheme, port);
+    if (!d) {
+      btn.disabled = false; btn.textContent = "连接相机";
+      setDot("err"); $("headStatus").textContent = "未找到相机";
+      $("secSetup").style.display = "block";
+      $("hintCors").style.display = "block";
+      log("自动查找未找到相机：请确认相机已开机并显示 CCAPI 地址，且手机与相机在同一 Wi-Fi（相机热点或同一路由器）", "err");
+      toast("未找到相机，请检查相机 Wi-Fi");
+      S._inConnect = false;
+      return;
+    }
+    ip = d.ip; scheme = d.scheme || scheme; port = String(d.port || port);
+    $("inpIp").value = ip; $("inpPort").value = port; if (schEl) schEl.value = scheme;
+  }
+  if (evtLoopGen > 0) stopEventLoop();   // 重连先停旧事件会话（用旧 base/evtPaths 发 DELETE），避免与连接探测/扫描抢相机
+  S.ip = ip; S.scheme = scheme; S.port = port;
+  localStorage.setItem("cam_ip", S.ip); localStorage.setItem("cam_port", S.port); localStorage.setItem("cam_scheme", S.scheme);
+  S.base = `${S.scheme}://${S.ip}:${S.port}`;
+  S.cardPath = "";
+  S.apiVer = ""; S.apiPrefix = ""; S.evtPaths = { monitoring: null, polling: null, pollVer: "" }; S.evtMode = ""; S.evtDead = false;
+  btn.disabled = true; btn.textContent = "连接中…";
+  setDot(""); $("headStatus").textContent = "连接中…";
+  $("hintCors").style.display = "none";
+  try {
+    const cached = loadCamCache();
+    const cacheHit = !!(cached && cached.base === S.base && cached.apiPrefix);
+    let usedCache = false;
+    if (cacheHit) {
+      // 第一次连上后记录的信息：API 版本、能力/事件端点、轮询参数 → 下次直接复用，跳过 /ccapi 与 topurlfordev 识别
+      S.apiPrefix = cached.apiPrefix; S.apiVer = cached.apiVer || "";
+      S.evtPaths = cached.evtPaths || { monitoring: null, polling: null, pollVer: "" };
+      // 不能把缓存的空串（降级成「无参 polling」）误当成缺失再回退 ?timeout=long
+      if (cached.pollQuery === undefined || cached.pollQuery === null) {
+        const pv0 = parseInt(String(S.evtPaths.pollVer || "ver100").replace("ver", ""), 10) || 100;
+        S.pollQuery = pv0 >= 110 ? "?timeout=long" : "?continue=on";
+      } else S.pollQuery = cached.pollQuery;
+      S.evtMode = cached.evtMode || ""; S.evtDead = !!cached.evtDead;
+      usedCache = true;
+      log("使用上次连接信息（" + S.apiVer + "），直接连接…", "ok");
+    } else {
+      // 官方能力发现：GET /ccapi（AVF 机型 404 时自动改 GET /ccapi/ver100/topurlfordev）→ 解析版本与事件端点
+      await resolveApiSupport();
+    }
+    // 探测 contents 根，验证连通 + 权限（注意：apiText 需传完整 URL，camUrl 已带协议/主机）
+    let body = "";
+    try {
+      body = await probeContentsBody(2);
+    } catch (e) {
+      if (usedCache) {
+        // 缓存的版本/端点可能因固件升级等失效：清掉重新识别一次
+        log("上次连接信息不可用（" + (e.message || e) + "），重新识别相机…", "warn");
+        S.apiPrefix = ""; S.apiVer = ""; S.evtPaths = { monitoring: null, polling: null, pollVer: "" }; S.evtMode = ""; S.evtDead = false;
+        await resolveApiSupport();
+        body = await probeContentsBody(2);
+      } else throw e;
+    }
+    try {
+      const jb = JSON.parse(body);
+      const arr = jb && (Array.isArray(jb.path) ? jb.path : (Array.isArray(jb.url) ? jb.url : null));
+      if (arr && arr.length) {
+        const cp = toContentPath(arr[0]);
+        if (cp) { S.cardPath = cp; log("存储卡路径: " + S.cardPath, "ok"); }
+      }
+    } catch (e11) { /* 解析失败不阻塞 */ }
+    S.connected = true;
+    setDot("on"); $("headStatus").textContent = "已连接";
+    $("secSetup").style.display = "none";   // 连接成功后折叠连接设置区
+    // 第一次连上即记录连接信息（版本/事件端点/卡路径），下次直接连
+    // 同地址 + 同卡路径：保留旧清单做瞬时展示；否则清空旧清单，避免换卡/全量扫描失败时把上一张卡的缓存当本卡清单
+    let usedInv = false;
+    const sameCard = !!(usedCache && cached && cached.cardPath === S.cardPath && Array.isArray(cached.files));
+    saveCamCache(sameCard ? { cardPath: S.cardPath } : { cardPath: S.cardPath, files: [], dirs: [], counts: {}, noNum: false });
+    if (sameCard) usedInv = applyCachedInventory(cached);
+    if (!sameCard) {
+      // 换卡/换相机/首次连接：先清空上一张卡的清单与视图，避免全量扫描失败时残留旧文件（会显示旧卡片、误勾选后下载 404）
+      S.files = []; S.dirCounts = {}; S.noNum = false; S.selected.clear(); S._viewTiles = []; S.visible = 60;
+      dirCache.dirs = []; dirCache.last = 0;
+      tileCache.clear(); thumbState.clear();
+      if (thumbObs) { try { thumbObs.disconnect(); } catch (e0) { } thumbObs = null; }
+      $("list").innerHTML = "";
+    }
+    if (usedInv) {
+      log(`已连接 ${S.base}，载入上次文件清单 ${S.files.length} 个，后台增量核对…`, "ok");
+    } else {
+      log("已连接 " + S.base + "，正在扫描照片（相机较慢时约需 10~30 秒）…", "ok");
+      await scan();
+    }
+    await refreshDates();
+    try {
+      if (window.CameraBridge && window.CameraBridge.hasAllFilesAccess && !window.CameraBridge.hasAllFilesAccess()) {
+        const hasRaw = S.files.some(f => /\.(cr3|cr2)$/i.test(f));
+        if (hasRaw) log("提示：检测到 RAW 文件，建议在设置中开启「所有文件访问权限」以启用目录级防重", "warn");
+      }
+    } catch (e12) { }
+    // 连接后本地核对 + 自动备份 / 继续未完成任务：全部后台执行，不阻塞连接流程与界面操作
+    (async () => {
+      if (usedInv) { try { await scanLight(); } catch (e0) { } }   // 增量核对：kind=number 比对目录计数，只拉变化目录
+      await markLocalBacked();   // 本地审查：已备份 / 已删除 / 不完整 自动识别，避免重复下载
+      let ran = false;
+      if (S.autoAll) {
+        // 用户主动删掉的文件（已删除）不自动重新下载，保留给用户手动勾选
+        const todo = S.files.filter(f => { const nm = nameOf(f); return !S.backed.has(nm) && !S.deleted.has(nm); });
+        if (todo.length) {
+          log(`连接后自动备份：发现 ${todo.length} 个未备份文件，开始后台下载…`, "ok");
+          await runBackup(todo, true);
+          ran = true;
+        } else {
+          log("连接后自动备份：相机文件已全部备份", "ok");
+        }
+      }
+      if (!ran && S.queue && S.queue.pending && S.queue.pending.length) {
+        log(`发现 ${S.queue.pending.length} 个未完成任务，自动继续备份…`, "ok");
+        await runBackup([], true);
+      }
+    })();
+    // 启动事件同步循环（相机事件一到立即备份）；前台 eventLoop 驱动，退后台由 Java 心跳 __bgTick 托管。
+    eventLoop();
+  } catch (e) {
+    S.connected = false; setDot("err"); $("headStatus").textContent = "连接失败";
+    $("secSetup").style.display = "block";
+    $("hintCors").style.display = "block";
+    const msg = e.message || "未知错误";
+    if (msg.includes("Method not found") && NATIVE) {
+      try {
+        const keys = Object.getOwnPropertyNames(window.CameraBridge).join(",");
+        log("桥方法列表: " + keys, "err");
+      } catch (e3) { /* 忽略 */ }
+    }
+    const tip = msg.includes("Method not found") ? "（App 版本异常：请先卸载旧版 App，再安装最新 APK）"
+      : /timeout/i.test(msg) ? "（相机 HTTP 服务未响应：请关闭相机再开机，等屏幕显示 CCAPI 地址后重试）"
+      : msg.includes("HTTP 0") ? "（网络不通：确认手机与相机在同一 Wi-Fi、IP 填对）" : "";
+    log("连接失败：" + msg + tip, "err");
+    // 自动追加一次网络诊断，用户只需「复制日志」即可发给我
+    if (NATIVE) {
+      try {
+        const d = window.CameraBridge.diagnose(S.scheme, S.ip, S.port);
+        log("—— 自动诊断 ——\n" + d);
+      } catch (e2) { /* 诊断失败忽略 */ }
+    }
+    toast("连接失败" + tip);
+  } finally {
+    S._inConnect = false;
+    btn.disabled = false; btn.textContent = "重新连接";
+  }
+}
+async function scan() {
+  if (!S.connected) return;
+  S.scanning = true;   // 全量扫描期间暂停事件轮询与缩略图抢带宽
+  try { window.__pageCache = {}; } catch (eP) { }   // 全量扫描重建分页缓存（目录增减后旧页数作废）
+  $("secFiles").style.display = "block";
+  $("list").innerHTML = "";
+  $("emptyTip").style.display = "none";
+  $("fileCount").textContent = "扫描中…";
+  $("headStatus").textContent = "扫描中…";
+  log("开始扫描相机目录…");
+  try {
+    const root = S.cardPath ? camUrl(S.cardPath) : camUrl("/contents");
+    const res = await listAll(root, n => {
+      $("fileCount").textContent = "扫描目录 " + n + "…";
+    });
+    const files = res.files;
+    S.files = files.filter(f => BACKUP_EXTS.includes("." + f.split(".").pop().toLowerCase()));
+    // 全量扫描后重建目录集合与计数缓存（供后续增量核对）；计数先清空，增量首轮会补上
+    dirCache.dirs = (res.dirs || []).slice();
+    dirCache.last = Date.now();
+    S.dirCounts = {};
+    S.noNum = false;
+    saveCamCache({ cardPath: S.cardPath, files: S.files, dirs: dirCache.dirs, counts: {}, noNum: false });
+    S.selected.clear();
+    S.visible = 60;
+    tileCache.clear();
+    thumbState.clear();
+    if (thumbObs) { try { thumbObs.disconnect(); } catch (e) { } thumbObs = null; }
+    render();
+    if (S.connected) $("headStatus").textContent = "已连接";
+    renderQueueBtn();
+    // 扫描差异提示：与上次扫描对比，输出新增/移除数量（首次扫描不对比）
+    {
+      const firstScan = localStorage.getItem("cam_scan") === null;
+      const prev = loadScanCache();
+      const nowSet = new Set(S.files.map(nameOf));
+      let added = 0, removed = 0;
+      if (!firstScan) {
+        for (const n of nowSet) if (!prev.has(n)) added++;
+        for (const n of prev) if (!nowSet.has(n)) removed++;
+      }
+      saveScanCache(nowSet);
+      log(`扫描完成：共 ${S.files.length} 个` + (firstScan ? "" : added ? ` · 新增 ${added} 个` : "（无新文件）") + (removed ? ` · 移除 ${removed} 个` : ""), "ok");
+    }
+  } catch (e) {
+    if (S.connected) $("headStatus").textContent = "已连接";
+    if (/404/.test(e.message)) {
+      log("相机存储目录暂不可读（可能刚开机或卡内无照片目录），请刷新重试", "err");
+    } else {
+      log("扫描失败：" + e.message, "err");
+      toast("扫描失败：" + e.message);
+    }
+  } finally {
+    S.scanning = false;
+    retryFailedThumbs();
+  }
+}
+
+/* ===== 渲染（图库：三列缩略图，JPG/RAW 同组，按拍摄日期分组） ===== */
+let tileCache = new Map();   // key -> 卡片 DOM（复用：切换选中/状态不重建、缩略图不重载）
+let thumbState = new Map();  // href -> { status: "loading"|"ok"|"err", url, cbs }
+let thumbObs = null;
+let __thumbSeq = 0;
+
+function fileState(href) {
+  const nm = nameOf(href);
+  if (S.backed.has(nm)) return "backed";
+  if (S.broken.has(nm)) return "broken";
+  if (S.deleted.has(nm)) return "deleted";
+  return "new";
+}
+const TILE_TYPE_RANK = { photo: 0, raw: 1, video: 2, file: 3 };
+/* 按「基本名」把同名的 JPG / RAW / 视频合并成一张卡片（如 IMG_0001.JPG + IMG_0001.CR3 → 一个卡片）。
+ * 仅「全部」页签合并；切到「照片 / 视频 / RAW」页签时只取该类型的文件建卡——
+ * 卡片只显示该类型角标、只勾选/备份该类型（不会顺带把同名的 JPG 或 RAW 也下载）。 */
+function allTiles(filter) {
+  const only = (filter && filter !== "all") ? filter : "";
+  // 配对表按「全部文件」建立（不受页签筛选影响）：同名 JPG/RAW 共享同一张缩略图。
+  // 相机对 RAW(CR3) 取 ?kind=thumbnail 往往很慢（需现场生成），而 JPG 内嵌小图最快；
+  // 所以 RAW 页签也直接复用同名 JPG 的缩略图（没有同名 JPG 时才回退 RAW 自己的）。
+  const pair = new Map();
+  for (const href of S.files) {
+    const key = nameKey(nameOf(href));
+    let p = pair.get(key);
+    if (!p) { p = { photo: null, raw: null, video: null }; pair.set(key, p); }
+    const ty = extTypeOf(href);
+    if (!p[ty]) p[ty] = href;
+  }
+  const map = new Map();
+  for (const href of S.files) {
+    if (only && extTypeOf(href) !== only) continue;
+    const key = nameKey(nameOf(href));
+    let t = map.get(key);
+    if (!t) { t = { key, files: [], photo: null, raw: null, video: null, primary: null, thumbHref: null }; map.set(key, t); }
+    t.files.push(href);
+  }
+  for (const t of map.values()) {
+    t.files.sort((a, b) => {
+      const ra = TILE_TYPE_RANK[extTypeOf(a)] === undefined ? 9 : TILE_TYPE_RANK[extTypeOf(a)];
+      const rb = TILE_TYPE_RANK[extTypeOf(b)] === undefined ? 9 : TILE_TYPE_RANK[extTypeOf(b)];
+      return ra - rb || nameOf(a).localeCompare(nameOf(b));
+    });
+    t.photo = t.files.find(h => extTypeOf(h) === "photo") || null;
+    t.raw = t.files.find(h => extTypeOf(h) === "raw") || null;
+    t.video = t.files.find(h => extTypeOf(h) === "video") || null;
+    t.primary = t.files[0];
+    const p = pair.get(t.key) || {};
+    t.thumbHref = p.photo || t.photo || p.raw || t.raw || p.video || t.video || t.primary;
+  }
+  return map;
+}
+/* 卡片整体状态：
+ *  backed 全部已备份 / broken 有不完整 / deleted 未备份的都是已删除（本地删过）/ new 未备份（含部分已备份） */
+function tileStateOf(t) {
+  const sts = t.files.map(fileState);
+  if (sts.every(s => s === "backed")) return "backed";
+  if (sts.some(s => s === "broken")) return "broken";
+  if (sts.some(s => s === "new")) return "new";
+  if (sts.some(s => s === "deleted")) return "deleted";
+  return "new";
+}
+function tileBackedCount(t) { return t.files.filter(h => S.backed.has(nameOf(h))).length; }
+/* 在当前筛选下可勾选备份的文件：已备份不可选；「照片」页只选 JPG/HEIF，「RAW」页只选 RAW */
+function tileSelectable(t) {
+  let fs = t.files;
+  if (S.filter !== "all") {
+    const f2 = fs.filter(h => extTypeOf(h) === S.filter);
+    if (f2.length) fs = f2;
+  }
+  return fs.filter(h => fileState(h) !== "backed");
+}
+function tileBadgeOf(t) {
+  const labels = [];
+  if (t.photo) labels.push(/\.(heif|hif)$/i.test(nameOf(t.photo)) ? "HEIF" : "JPG");
+  if (t.raw) labels.push("RAW");
+  if (t.video) labels.push("视频");
+  if (!labels.length) labels.push("文件");
+  const uniq = [...new Set(labels)];
+  const text = uniq.join("+");
+  let cls = "photo";
+  if (uniq.length > 1) cls = "mix";
+  else if (uniq[0] === "RAW") cls = "raw";
+  else if (uniq[0] === "视频") cls = "video";
+  return { text: text, cls: cls };
+}
+/* 卡片归属日期：任一张已备份且有拍摄时间 → 归入真实日期；否则按 不完整/已删除/未备份 归组 */
+function tileDateKey(t) {
+  let ts = 0;
+  for (const h of t.files) {
+    const nm = nameOf(h);
+    if (S.backed.has(nm) && (S.dates[nm] || 0) > ts) ts = S.dates[nm];
+  }
+  if (ts > 0) return dateKeyFromTs(ts);
+  if (t.files.some(h => S.backed.has(nameOf(h)))) return "今天";
+  const st = tileStateOf(t);
+  if (st === "broken") return "不完整";
+  if (st === "deleted") return "已删除";
+  return "未备份";
+}
+function tileTime(t) {
+  let ts = 0;
+  for (const h of t.files) { const v = S.dates[nameOf(h)] || 0; if (v > ts) ts = v; }
+  return ts;
+}
+function tileSize(t) {
+  let sz = 0;
+  for (const h of t.files) sz += S.sizes[nameOf(h)] || 0;
+  return sz;
+}
+/* 当前视图的卡片列表（按筛选 + 搜索 + 排序） */
+function viewTiles() {
+  const kw = (S.search || "").trim().toLowerCase();
+  const arr = [];
+  for (const t of allTiles(S.filter).values()) {
+    if (kw && !t.files.some(h => nameOf(h).toLowerCase().includes(kw))) continue;
+    arr.push(t);
+  }
+  const s = S.sort;
+  if (s === "date_desc") arr.sort((a, b) => {
+    const ta = tileTime(a), tb = tileTime(b);
+    if (ta && tb) return tb - ta;
+    if (ta !== tb) return ta ? 1 : -1;
+    return nameNum(nameOf(b.primary)) - nameNum(nameOf(a.primary)) || a.key.localeCompare(b.key);
+  });
+  else if (s === "date_asc") arr.sort((a, b) => {
+    const ta = tileTime(a), tb = tileTime(b);
+    if (ta && tb) return ta - tb;
+    if (ta !== tb) return ta ? -1 : 1;
+    return nameNum(nameOf(a.primary)) - nameNum(nameOf(b.primary)) || a.key.localeCompare(b.key);
+  });
+  else if (s === "name_asc") arr.sort((a, b) => a.key.localeCompare(b.key));
+  else if (s === "name_desc") arr.sort((a, b) => b.key.localeCompare(a.key));
+  else if (s === "size_desc" || s === "size_asc" || s === "size") {
+    const mul = s === "size_asc" ? 1 : -1;   // size_desc（含旧值 size）= 大到小；size_asc = 小到大
+    arr.sort((a, b) => mul * (tileSize(a) - tileSize(b)) || a.key.localeCompare(b.key));
+  }
+  return arr;
+}
+
+/* ---------- 缩略图懒加载（相机内嵌预览图 → 原生缓存 → file:// 显示） ---------- */
+function thumbObsInit() {
+  if (thumbObs || typeof IntersectionObserver === "undefined") return thumbObs;
+  thumbObs = new IntersectionObserver(entries => {
+    for (const en of entries) {
+      if (!en.isIntersecting) continue;
+      const el = en.target;
+      if (thumbObs) { try { thumbObs.unobserve(el); } catch (e) { } }
+      if (el._thumbHref) loadThumb(el, el._thumbHref);
+    }
+  }, { rootMargin: "360px 0px" });
+  return thumbObs;
+}
+function applyThumbToEl(el, url) {
+  const img = el.querySelector(".gimg");
+  if (!img) return;
+  if (!url) { markThumbErr(el); return; }
+  if (img._src === url) {
+    // 同一张图重复应用：若卡片状态类被外部改动丢了 hasimg，这里补回（已加载完成时）
+    if (img.complete && img.naturalWidth > 0) { el.classList.add("hasimg"); el.classList.remove("thumberr"); el._thumbRetry = 0; }
+    return;
+  }
+  const prev = img._src || "";
+  img._src = url;
+  img.onload = () => { el.classList.add("hasimg"); el.classList.remove("thumberr"); el._thumbRetry = 0; };
+  img.onerror = () => {
+    if (prev && prev !== url) {   // 高清补图失败：回退已显示的小图，不清空卡片
+      img._src = prev; img.src = prev; return;
+    }
+    img._src = "";
+    if (el._thumbHref) { const cs = thumbState.get(el._thumbHref); if (cs && cs.status !== "loading") thumbState.delete(el._thumbHref); }
+    markThumbErr(el);
+  };
+  img.src = url;
+}
+/* 缩略图失败（相机忙/超时/偶发读取失败）不永久判死：清掉内存失败状态，延迟后自动重试。
+ * 备份/扫描占用相机期间不硬抢：保持占位、低频重试，忙完由 retryFailedThumbs() 立即补刷。
+ * 真正不支持的格式重试 3 次后保留占位，不会无限请求。 */
+function markThumbErr(el) {
+  if (!el) return;
+  el.classList.remove("hasimg");
+  el.classList.add("thumberr");
+  const href = el._thumbHref;
+  if (!href) return;
+  const busy = !!(S.busy || S.scanning);
+  const n = el._thumbRetry || 0;
+  el._thumbBusyFail = busy;   // 只有「忙时失败」才由 retryFailedThumbs 忙完补刷；不支持的格式不会无限重试
+  if (!busy && n >= 3) return;
+  if (busy && n >= 30) return;
+  el._thumbRetry = n + 1;
+  const delay = busy ? 2000 : (n === 0 ? 600 : n === 1 ? 1400 : 2500);
+  setTimeout(() => {
+    if (!el._thumbHref || el._thumbHref !== href) return;
+    if (el.classList.contains("hasimg")) return;
+    const cur = thumbState.get(href);
+    if (cur && cur.status !== "loading") thumbState.delete(href);
+    loadThumb(el, href);
+  }, delay);
+}
+/* 备份/扫描结束：把期间因相机繁忙没刷出来的缩略图立即重新补一遍（不用等重新进页面） */
+function retryFailedThumbs() {
+  if (S.busy || S.scanning) return;
+  for (const [, el] of tileCache) {
+    if (!el || !el._thumbHref || el.classList.contains("hasimg")) continue;
+    if (!el.classList.contains("thumberr") || !el._thumbBusyFail) continue;
+    const cur = thumbState.get(el._thumbHref);
+    if (cur && cur.status === "loading") continue;
+    if (cur) thumbState.delete(el._thumbHref);
+    el._thumbRetry = 0;
+    el._thumbBusyFail = false;
+    loadThumb(el, el._thumbHref);
+  }
+}
+/* 缩略图回调协议：cb(href, url, final)
+ *  - Java 在本任务内先取 rotate 再取 ?kind=thumbnail 内嵌小图，摆正后只回调一次最终图（final=1）→ 首屏即正向；
+ *  - 已取消「高清缩略图」：不再有 final=0 的中间小图，也不再有后台 ?kind=display 补高清；
+ *  - url 为空且 final=1：视为失败，清掉内存状态交给 markThumbErr 稍后重试。 */
+function loadThumb(el, href) {
+  if (!el || !href) return;
+  if (!NATIVE || typeof window.CameraBridge.thumbGet !== "function") {
+    // 网页预览版：浏览器直接 <img> 拉相机 thumbnail
+    applyThumbToEl(el, camThumbUrl(href));
+    return;
+  }
+  // 备份/扫描占用相机期间不抢带宽：先留占位，忙完自动补刷（retryFailedThumbs 或下面的定时器）
+  if (S.busy || S.scanning) {
+    el.classList.add("thumberr");
+    el._thumbBusyFail = true;
+    if (el._thumbDefer) return;
+    el._thumbDefer = setTimeout(() => {
+      el._thumbDefer = null;
+      if (!el._thumbHref || el._thumbHref !== href || el.classList.contains("hasimg")) return;
+      if (S.busy || S.scanning) { loadThumb(el, href); return; }
+      el._thumbRetry = 0;
+      loadThumb(el, href);
+    }, 1200);
+    return;
+  }
+  if (el._thumbDefer) { clearTimeout(el._thumbDefer); el._thumbDefer = null; }
+  el.classList.remove("thumberr");
+  el._thumbBusyFail = false;
+  let st = thumbState.get(href);
+  if (!st) {
+    st = { status: "loading", url: "", final: false, listeners: [] };
+    thumbState.set(href, st);
+    const cbName = "__tcb_" + (++__thumbSeq);
+    window[cbName] = (h, url, fin) => {
+      const cur = thumbState.get(href);
+      if (!cur) { try { delete window[cbName]; } catch (e) { } return; }
+      if (url) {
+        cur.status = "ok"; cur.url = url; cur.final = !!fin;
+        if (fin) { try { delete window[cbName]; } catch (e) { } }
+        const ls = cur.listeners;
+        if (fin) cur.listeners = [];
+        for (const fn of ls) { try { fn(url); } catch (e) { } }
+        return;
+      }
+      if (!fin) return;
+      try { delete window[cbName]; } catch (e) { }
+      if (cur.url) {
+        // 已有图：保留现有图，结束回调
+        cur.final = true;
+        const ls = cur.listeners; cur.listeners = [];
+        for (const fn of ls) { try { fn(cur.url); } catch (e) { } }
+        return;
+      }
+      thumbState.delete(href);   // 失败不缓存：后续重试可重新请求
+      const ls = cur.listeners; cur.listeners = [];
+      for (const fn of ls) { try { fn(""); } catch (e) { } }
+    };
+    try {
+      window.CameraBridge.thumbGet(S.base || "", href, nameOf(href), cbName);
+    } catch (e) {
+      thumbState.delete(href);
+      try { delete window[cbName]; } catch (e2) { }
+      markThumbErr(el);
+      return;
+    }
+  }
+  if (st.status === "ok" && st.url) {
+    applyThumbToEl(el, st.url);
+    if (st.final) return;
+  }
+  st.listeners.push(url => { if (url) applyThumbToEl(el, url); else markThumbErr(el); });
+}
+/* ---------- 卡片 DOM ---------- */
+function buildTileEl(t) {
+  const el = document.createElement("div");
+  el.className = "gcard";
+  el.innerHTML =
+    '<div class="gbox">' +
+      '<div class="gph"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></div>' +
+      '<img class="gimg" alt="">' +
+      '<span class="gbadge"></span>' +
+      '<span class="gcheck"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7" stroke-width="3.2"/></svg></span>' +
+      '<span class="gstat"></span>' +
+      '<button class="geye" type="button" aria-label="预览"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>' +
+    '</div>' +
+    '<div class="gcap"></div>';
+  el.onclick = e => {
+    const tt = el._tile;
+    if (!tt) return;
+    if (e.target && e.target.closest && e.target.closest(".geye")) {
+      if (tt.photo) openPreviewAt(tt.photo);
+      return;
+    }
+    toggleTile(tt, el);
+  };
+  return el;
+}
+function setTileState(el, t) {
+  const st = tileStateOf(t);
+  const backedN = tileBackedCount(t);
+  const selFiles = tileSelectable(t);
+  const sel = selFiles.length > 0 && selFiles.every(h => S.selected.has(h));
+  const partial = st === "new" && backedN > 0;
+  const badge = tileBadgeOf(t);
+  const bd = el.querySelector(".gbadge");
+  if (bd) { bd.textContent = badge.text; bd.className = "gbadge " + badge.cls; }
+  // 只更新状态类；必须保留 hasimg / thumberr（缩略图是否已显示），
+  // 否则任何一次重绘/勾选都会清掉 hasimg → CSS 把图片隐藏、退回占位，且不会自动恢复。
+  el.classList.remove("sel", "backed", "deleted", "broken", "partial");
+  if (sel) el.classList.add("sel");
+  if (st === "backed") el.classList.add("backed");
+  else if (st === "deleted") el.classList.add("deleted");
+  else if (st === "broken") el.classList.add("broken");
+  if (partial) el.classList.add("partial");
+  const stat = el.querySelector(".gstat");
+  if (stat) {
+    stat.textContent = st === "deleted" ? "已删除" : st === "broken" ? "不完整"
+      : partial ? "已备份 " + backedN + "/" + t.files.length : "";
+  }
+  const eye = el.querySelector(".geye");
+  if (eye) eye.style.display = t.photo ? "flex" : "none";
+  const cap = el.querySelector(".gcap");
+  if (cap) cap.textContent = nameOf(t.primary);   // 缩略图下方显示文件名
+}
+function tileOf(t) {
+  let el = tileCache.get(t.key);
+  if (!el) { el = buildTileEl(t); tileCache.set(t.key, el); }
+  el._tile = t;
+  const th = t.thumbHref;
+  if (el._thumbHref !== th) {
+    el._thumbHref = th;
+    el._thumbRetry = 0;
+    const img = el.querySelector(".gimg");
+    if (img) { img._src = ""; img.style.display = ""; }
+    el.classList.remove("hasimg", "thumberr");
+    const obs = thumbObsInit();
+    if (obs) obs.observe(el); else loadThumb(el, th);
+  }
+  setTileState(el, t);
+  return el;
+}
+/* 勾选卡片：选中当前筛选下卡片里所有「未备份/已删除/不完整」的文件；再点取消 */
+function toggleTile(t, el) {
+  const selFiles = tileSelectable(t);
+  if (!selFiles.length) {
+    toast(tileStateOf(t) === "backed" ? "该文件已备份，无需重复下载" : "该文件当前不可备份");
+    return;
+  }
+  const allSel = selFiles.every(h => S.selected.has(h));
+  if (allSel) selFiles.forEach(h => S.selected.delete(h));
+  else selFiles.forEach(h => S.selected.add(h));
+  if (el) setTileState(el, t);
+  syncSelBtns();
+}
+function syncSelBtns() {
+  const n = S.selected.size;
+  const sc = $("selCount"); if (sc) sc.textContent = n;
+  const tiles = S._viewTiles || [];
+  let unb = 0;
+  for (const t of tiles) unb += tileSelectable(t).length;
+  const ba = $("btnAll");
+  if (ba) ba.textContent = (unb > 0 && n >= unb) ? "取消全选" : "全选未备份";
+  const bn = $("btnNone");
+  if (bn) bn.style.display = n ? "" : "none";
+  const bb = $("btnBackup");
+  if (bb) bb.className = "glink primary" + (n ? "" : " dim");
+}
+function render() {
+  const tiles = viewTiles();
+  S._viewTiles = tiles;
+  const g = $("list");
+  g.innerHTML = "";
+  const kw = (S.search || "").trim();
+  const grouped = !kw && S.sort.startsWith("date");   // 仅时间排序且未搜索时按日期分组
+  let shown = 0;
+  if (grouped) {
+    const grMap = new Map(), grOrder = [];
+    for (const t of tiles) {
+      const k = tileDateKey(t);
+      if (!grMap.has(k)) { grMap.set(k, []); grOrder.push(k); }
+      grMap.get(k).push(t);
+    }
+    // 排序：待处理组置顶（不完整 → 已删除 → 未备份）；
+    // 日期组按 S.sort 方向整体排：降序=今天 → 昨天 → 更早；升序=更早 → … → 昨天 → 今天（整体颠倒）
+    const asc = S.sort === "date_asc";
+    const specialRank = k => k === "不完整" ? 0 : k === "已删除" ? 1 : k === "未备份" ? 2 : -1;
+    // 把 今天/昨天 映射成比任何 YYYY-MM-DD 都大的伪日期，方便统一比较
+    const dateOrderKey = k => k === "今天" ? "9999-99-99" : k === "昨天" ? "9999-99-98" : k;
+    grOrder.sort((a, b) => {
+      const sa = specialRank(a), sb = specialRank(b);
+      if (sa >= 0 || sb >= 0) {
+        if (sa >= 0 && sb >= 0) return sa - sb;
+        return sa >= 0 ? -1 : 1;
+      }
+      const ka = dateOrderKey(a), kb = dateOrderKey(b);
+      return asc ? (ka < kb ? -1 : ka > kb ? 1 : 0) : (ka > kb ? -1 : ka < kb ? 1 : 0);
+    });
+    for (const k of grOrder) {
+      if (shown >= S.visible) break;
+      const items = grMap.get(k);
+      const open = !S.closedGroups.has(k);
+      g.appendChild(buildGroupHead(k, items.length, open));
+      if (!open) continue;
+      const grid = document.createElement("div");
+      grid.className = "ggrid";
+      let any = false;
+      for (const t of items) {
+        if (shown >= S.visible) break;
+        shown++; any = true;
+        grid.appendChild(tileOf(t));
+      }
+      if (any) g.appendChild(grid);
+    }
+  } else {
+    const grid = document.createElement("div");
+    grid.className = "ggrid";
+    for (const t of tiles.slice(0, S.visible)) { shown++; grid.appendChild(tileOf(t)); }
+    g.appendChild(grid);
+  }
+  // 清理已不在视图里的卡片缓存（留着也不会用；缩略图本体仍在本地磁盘缓存里）
+  const alive = new Set(tiles.map(t => t.key));
+  for (const [k, el] of tileCache) if (!alive.has(k)) {
+    tileCache.delete(k);
+    if (thumbObs && el) { try { thumbObs.unobserve(el); } catch (eU) { } }
+  }
+  const cnt = countByType();
+  $("fileCount").textContent = kw ? `匹配 ${tiles.length} 项` :
+    `共 ${tiles.length} 项 · 照片 ${cnt.photo} 张` + (cnt.raw ? `、RAW ${cnt.raw} 个` : "") + (cnt.video ? `、视频 ${cnt.video} 个` : "");
+  syncSelBtns();
+  $("more").className = "more" + (shown >= S.visible && shown < tiles.length ? " show" : "");
+  $("emptyTip").innerHTML = kw ? `没有匹配「${esc(S.search)}」的文件` : "相机里还没有可备份的照片/视频，<br>拍几张照片后点「刷新」试试。";
+  $("emptyTip").style.display = tiles.length ? "none" : "block";
+}
+function countByType() {
+  const c = { photo: 0, video: 0, raw: 0 };
+  S.files.forEach(h => { const t = extTypeOf(h); if (t !== "file") c[t]++; });
+  return c;
+}
+/* 预览：仅照片（jpg/jpeg/heif/hif）。视频流式播放会压垮相机 HTTP 服务、RAW 无解码器，均不提供预览 */
+let previewList = [], previewIdx = -1;
+function openPreviewAt(href) {
+  previewList = S.files.filter(h => extTypeOf(h) === "photo");
+  previewIdx = previewList.indexOf(href);
+  if (previewIdx < 0) previewIdx = 0;
+  showPreview();
+}
+function showPreview() {
+  const href = previewList[previewIdx];
+  if (!href) return;
+  const name = nameOf(href);
+  const isVid = extTypeOf(href) === "video";
+  $("viewName").textContent = (previewIdx + 1) + " / " + previewList.length + "  " + name;
+  const vi = $("viewImg"), vv = $("viewVid");
+  if (isVid) {
+    vi.style.display = "none";
+    vv.style.display = "block"; vv.src = camUrl(href); vv.pause();
+  } else {
+    vv.removeAttribute("src"); vv.load(); vv.style.display = "none";
+    vi.style.display = "block"; vi.src = camUrl(href);
+  }
+  $("viewer").classList.add("show");
+}
+function prevPreview() { if (previewIdx > 0) { previewIdx--; showPreview(); } }
+function nextPreview() { if (previewIdx < previewList.length - 1) { previewIdx++; showPreview(); } }
+
+/* ===== 备份 ===== */
+async function backup() {
+  const list = [...S.selected];
+  if (!list.length) { toast("请先选择要备份的照片"); return; }
+  if (!S.connected || !S.base) { toast("请先连接相机"); return; }
+  if (S.busy && !S.paused && Date.now() - (S.lastProgAt || 0) < 8000) { toast("备份正在进行中，请稍候…"); return; }
+  await runBackup(list, false, true);   // force：旧任务卡住（暂停/无进度）时重新拉起
+}
+/* 断点续传队列：备份中断/失败的文件持久化，重连后可一键续传 */
+function loadQueue() { try { return JSON.parse(localStorage.getItem("cam_queue") || "null"); } catch (e) { return null; } }
+function saveQueue(q) { localStorage.setItem("cam_queue", JSON.stringify(q)); }
+function clearQueue() { localStorage.removeItem("cam_queue"); }
+function renderQueueBtn() {
+  const n = S.queue && S.queue.pending ? S.queue.pending.length : 0;
+  const b = $("btnResume");
+  if (b) { b.style.display = n ? "inline-block" : "none"; b.textContent = "继续备份（" + n + "）"; }
+}
+/* 通用备份：files 为相机绝对路径数组；auto=true 为事件触发
+ * 断点续传：队列项 {href, offset}，字节级续传 + 完整性校验（大小比对），
+ * 失败/中断的文件留在队列，重连/重启 App 后自动续传。 */
+function normQueue(q) {
+  // 兼容旧版队列（纯 href 字符串数组）→ 统一为 {href, offset}
+  if (!q || !Array.isArray(q.pending)) return null;
+  return q.pending.map(it => typeof it === "string" ? { href: it, offset: 0 } : it);
+}
+async function runBackup(files, auto, force) {
+  if (S.busy) {
+    // force=true（用户主动点「备份 / 继续备份 / 重试」）：作废旧任务后重新拉起；旧 worker 检测到 gen 变化会自行退出
+    if (!force) return;
+  }
+  const gen = (S.gen || 0) + 1; S.gen = gen;
+  S.busy = true;
+  S.stop = false;
+  S.paused = false;
+  $("btnStop").disabled = false; $("btnStop").textContent = "停止";
+  S.curSpeed = "";
+  S.lastProgAt = Date.now();
+  const spE0 = $("dlSpeed"); if (spE0) spE0.textContent = "";
+  const old = normQueue(S.queue) || [];
+  const map = new Map();
+  // 已备份的文件不重复下载（旧任务残留队列里可能包含上次已在相机端写完的文件 → 再下会产生「名字 (1)」副本）
+  for (const it of old) if (it && it.href && !S.backed.has(nameOf(it.href))) map.set(it.href, 0);
+  for (const h of files) if (h && !map.has(h) && !S.backed.has(nameOf(h))) map.set(h, 0);
+  const list = [...map.entries()];   // [[href, 0]]（新下载机制每次完整重下，不再带续传偏移）
+  S.queue = { pending: list.map(([h]) => ({ href: h, offset: 0 })), ts: Date.now() };
+  saveQueue(S.queue);
+  S.dlItems = list.map(([h]) => ({ href: h, name: nameOf(h), state: "wait", err: "" }));
+  S.dlOpen = true;
+  $("dlPanel").style.display = "flex";
+  renderDl();
+  $("pBar").style.width = "0%"; $("pNum").textContent = `0 / ${list.length} · 0%`;
+  $("pName").textContent = "准备中…";
+  let done = 0, fail = 0, skip = 0, bytes = 0;
+  // 相机 CCAPI 是单流 HTTP（一次只处理一个请求）：备份固定单线程逐个下载，多线程只会排队/503
+  let busyUntil = 0, lastNoteAt = 0;
+  function onBusy() {
+    busyUntil = Math.max(busyUntil, Date.now() + 900);
+    if (Date.now() - lastNoteAt > 1500) { lastNoteAt = Date.now(); log("相机繁忙（503），稍后重试…", "warn"); }
+  }
+  /* 队列增量落盘：每处理完一个文件就把「仍未完成」的写回 localStorage。
+   * 防止 App 被杀/旧任务被强制取代后，重启时把已成功的文件当未完成再下一遍（重复副本）。 */
+  function persistPending() {
+    if (gen !== S.gen || !S.dlItems) return;
+    const rem = S.dlItems.filter(r => r.state !== "ok" && r.state !== "skip").map(r => ({ href: r.href, offset: 0 }));
+    if (rem.length) { S.queue = { pending: rem, ts: Date.now() }; saveQueue(S.queue); }
+    else { clearQueue(); S.queue = null; }
+    renderQueueBtn();
+  }
+  const queue = [...list];
+  let idx = 0;
+  const alive = () => gen === S.gen;   // 任务未被停止/清除/取代
+  /* 相机断开时暂停等待：走异步探活（不阻塞 UI），恢复后继续 */
+  async function waitPaused() {
+    while (S.paused && !S.stop && alive()) {
+      $("pName").textContent = "相机断开，等待恢复…（可点「停止」）";
+      if (await probeCamera()) { S.paused = false; log("相机已恢复，继续备份…", "ok"); break; }
+      await sleep(3000);
+    }
+  }
+  async function worker() {
+    while (idx < queue.length && !S.stop && alive()) {
+      if (Date.now() < busyUntil) { await sleep(Math.min(1200, busyUntil - Date.now())); continue; }
+      await waitPaused();
+      if (S.stop || !alive()) return;
+      const [href] = queue[idx++];
+      const name = nameOf(href);
+      const di = S.dlItems.find(d => d.href === href);
+      if (S.backed.has(name)) {   // 已备份（被强制取代的旧下载刚补完/旧队列残留）：直接记完成，不再向相机重复下载
+        done++; ok = true;
+        if (di) di.state = "ok";
+        persistPending(); renderDl(); updateDlFab();
+        continue;
+      }
+      // 相机侧文件大小改由 Java 以响应 Content-Length / ?kind=info 校验；H5 不再维护 remoteSizes
+      const expectSize = 0;
+      let ok = false, errMsg = "";
+      let lastB = -1, lastT = 0;
+      for (let attempt = 0; attempt < 5 && !ok && !S.stop && alive(); attempt++) {
+        await waitPaused();
+        if (S.stop || !alive()) return;
+        if (di) { di.state = "dl"; di.err = ""; renderDl(); }
+        $("pName").textContent = "正在下载 " + name + (attempt > 0 ? "（第 " + (attempt + 1) + " 次尝试）" : "");
+        try {
+          // 重新下载前清理本地同名的坏文件（旧版残留半截）：避免相册里出现「名字 (1)」重复副本
+          if (!S.backed.has(name)) {
+            const badLocal = (S.local && S.local[name]) || 0;
+            if (badLocal > 0 && typeof window.CameraBridge.removeLocalBackup === "function") {
+              try { window.CameraBridge.removeLocalBackup(name, badLocal); } catch (e0) { }
+              delete S.local[name];
+            }
+          }
+          const saved = await fetchBlob(href, expectSize, (b, t) => {
+            if (!alive()) return;
+            const now = Date.now();
+            S.lastProgAt = now;
+            if (lastB < 0) { lastB = b; lastT = now; }
+            else if (b >= lastB && now - lastT >= 2000) {
+              const db = b - lastB;
+              const dt = now - lastT;
+              if (dt >= 1500) S.curSpeed = fmtSize(Math.round(db * 1000 / dt)) + "/s";   // 2 秒窗口平均速度
+              lastB = b; lastT = now;
+            }
+            const per = t > 0 ? Math.min(1, b / t) : 0;
+            const pct = Math.round((done + fail + skip + per) / list.length * 100);
+            $("pBar").style.width = pct + "%";
+            $("pNum").textContent = `${done + fail + skip + Math.floor(per)} / ${list.length} · ${fmtSize(bytes + b)}`;
+            const spE = $("dlSpeed"); if (spE) spE.textContent = S.curSpeed || "";
+          });
+          if (!alive()) return;
+          if (!saved.complete) continue;   // 仅旧续传桥会走到；新桥每次非 done 即 error
+          if ((saved.bytes || 0) <= 0) { errMsg = "下载为空"; await sleep(600); continue; }
+          if (expectSize > 0 && saved.bytes !== expectSize) { errMsg = `大小不符 ${saved.bytes}/${expectSize}`; await sleep(400); continue; }
+          ok = true; done++; bytes += saved.bytes || 0;
+          S.sizes[name] = saved.bytes || 0; saveSizes();
+          if (saved.time > 0) { S.dates[name] = saved.time; saveDates(); }
+          else { S.dates[name] = Date.now(); saveDates(); }   // 相机未回传拍摄时间 → 备份完成时间兜底，确保转移出「未备份」组
+          log(saved.skipped
+            ? `本地已存在 ${name}（${fmtSize(saved.bytes || 0)}），已标记为已备份`
+            : `已保存 ${name}（${fmtSize(saved.bytes || 0)}${saved.verified ? " · 校验通过" : ""}）`, "ok");
+          S.selected.delete(href);
+          S.backed.add(name);
+          if (S.local) S.local[name] = saved.bytes || 0;
+          if (S.deleted.delete(name)) saveDeleted();   // 已删除 / 不完整的文件重新下好后回到「已备份」
+          if (S.broken.delete(name)) saveBroken();
+          saveBacked();
+          rerenderThrottled();   // 即时从「未备份 / 已删除」组转移到对应日期组
+          if (di) { di.state = "ok"; }
+        } catch (e) {
+          if (!alive()) return;
+          errMsg = (e && e.message) || "未知错误";
+          if (isDisconnect(errMsg)) {
+            S.paused = true;
+            log("相机连接中断，已暂停备份，等待自动恢复…", "warn");
+            await sleep(1200);
+            continue;   // 回到 waitPaused() 探活，恢复后自动继续
+          }
+          if (isBusy(errMsg)) {
+            onBusy();
+            await sleep(400 + Math.floor(Math.random() * 400));
+            continue;   // 相机繁忙稍后重试
+          }
+          if (/HTTP 404/.test(errMsg)) {   // 相机卡里已删除该文件：跳过并从待备份队列移除，不再无限重试
+            skip++; ok = true;
+            if (di) { di.state = "skip"; di.err = "相机上已不存在"; }
+            log(`跳过 ${name}：相机上已不存在该文件（从队列移除）`, "warn");
+            break;
+          }
+          // 下载不完整/大小不符：内容已整份丢弃（无残留），直接重新下一次
+          if (/传输不完整|大小不符|下载为空|校验失败/.test(errMsg)) {
+            log(`下载不完整 ${name}（${errMsg}），已整份丢弃，重新下载…`, "warn");
+            await sleep(400);
+            continue;
+          }
+          log("保存失败 " + name + "：" + errMsg, "err");
+          break;
+        }
+      }
+      if (!ok) {
+        fail++;
+        if (!errMsg) errMsg = "下载失败（重试 5 次未成功）";
+        if (di) { di.state = "fail"; di.err = errMsg; }
+      }
+      if (!alive()) return;
+      S.lastProgAt = Date.now();
+      renderDl();
+      persistPending();   // 每完成一个就落盘未完成队列
+      const pct = Math.round((done + fail + skip) / list.length * 100);
+      $("pBar").style.width = pct + "%";
+      $("pNum").textContent = `${done + fail + skip} / ${list.length} · ${pct}%${bytes ? " · " + fmtSize(bytes) : ""}`;
+    }
+  }
+  const ws = [];
+  if (queue.length) ws.push(worker());   // 固定单线程：相机 HTTP 单流
+  try { await Promise.all(ws); }
+  catch (e) { log("备份任务异常：" + ((e && e.message) || e), "err"); }
+  if (gen !== S.gen) return;   // 任务已被停止/清除/取代：旧任务直接退出，不污染新任务状态
+  S.busy = false;
+  S.paused = false;
+  render();
+  retryFailedThumbs();   // 备份期间让路没刷出来的缩略图，现在立刻补刷
+  if (S.stop) {
+    S.stop = false;
+    persistPending();
+    renderDl();
+    $("pName").textContent = "已停止";
+    $("pNum").textContent = `成功 ${done} 个 · 未完成已记录，可继续`;
+    toast(`已停止备份：成功 ${done} 个，进度已保存`);
+    return;
+  }
+  const spE1 = $("dlSpeed"); if (spE1) spE1.textContent = "";
+  persistPending();
+  renderDl();
+  $("pName").textContent = fail > 0 ? "备份完成（有失败）" : "备份完成";
+  $("pNum").textContent = fail > 0 ? `成功 ${done} · 失败 ${fail}（详情见列表）` : `成功 ${done} 个${skip ? " · 跳过 " + skip + " 个（相机上已不存在）" : ""}`;
+  toast(fail > 0 ? `备份中断：成功 ${done} 个，失败 ${fail} 个（已记录，可继续）` : `备份完成：成功 ${done} 个${skip ? "，跳过 " + skip + " 个" : ""}`);
+  if (NATIVE && window.CameraBridge && window.CameraBridge.notifyBackupDone) {
+    try { window.CameraBridge.notifyBackupDone(done, fail); } catch (e) { /* 通知失败不影响备份 */ }
+  }
+  if (fail > 0 && !NATIVE) log("提示：失败可能是相机未开启 CORS（相机菜单 CCAPI → CORS 设置 → 允许来源 *）", "err");
+  // 备份完成后延迟轻量对账：补齐备份期间（事件轮询暂停/相机繁忙）错过的新文件；延迟等 scanning 标志落回
+  if (S.connected && !S.stop) setTimeout(() => { if (S.connected && !S.busy && !S.scanning) scanLight(); }, 900);
+}
+
+/* 底部备份详情条 */
+function renderDl() {
+  const box = $("dlList");
+  box.innerHTML = "";
+  const items = S.dlItems || [];
+  for (const d of items) {
+    const row = document.createElement("div");
+    row.className = "dlitem";
+    const st = d.state === "wait" ? '<span class="ds wait">排队中</span>'
+      : d.state === "dl" ? '<span class="ds dl">下载中…</span>'
+      : d.state === "ok" ? '<span class="ds ok">已完成</span>'
+      : d.state === "skip" ? '<span class="ds wait">已跳过：' + esc(d.err || "") + '</span>'
+      : '<span class="ds fail">失败：' + esc(d.err || "") + '</span>';
+    row.innerHTML = '<span class="dn">' + esc(d.name) + '</span>' + st;
+    box.appendChild(row);
+  }
+  if (!items.length) {
+    box.innerHTML = '<div style="padding:12px;color:var(--sub);font-size:12px;text-align:center">暂无备份任务</div>';
+  }
+  updateDlFab();
+}
+/* 后台保活增强：无悬浮窗权限 → 开悬浮窗；已开 → 引导电池白名单 */
+function refreshKeepBtn() {
+  const b = $("btnKeep");
+  if (!b) return;
+  if (NATIVE && window.CameraBridge && window.CameraBridge.hasOverlayPermission && window.CameraBridge.hasOverlayPermission()) {
+    b.textContent = "加白名单";
+    b.className = "btn-sm btn-ghost ctl";
+    b.onclick = () => { try { window.CameraBridge.openBatterySettings(); } catch (e) { } };
+  } else {
+    b.textContent = "开悬浮窗";
+    b.className = "btn-sm btn-ghost ctl";
+    b.onclick = () => { try { window.CameraBridge.openOverlaySettings(); } catch (e) { } };
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  refreshKeepBtn(); updateBgBanner();
+  // 回到前台且尚未连接：节流自动重连（自动重新查找相机，无需手动输入 IP）
+  if (NATIVE && !S.connected && !S.busy && Date.now() - (S._lastAutoConn || 0) > 5000) {
+    S._lastAutoConn = Date.now();
+    setTimeout(() => { if (!S.connected) autoConnect(); }, 600);
+  }
+  // 回到前台且已连接：重新核对本地备份（在相册里删了照片 → 立刻标记「已删除」）
+  if (NATIVE && S.connected && S.files.length && !S.busy && Date.now() - (S._lastRecon || 0) > 2000) {
+    S._lastRecon = Date.now();
+    setTimeout(() => { if (S.connected && !S.busy) markLocalBacked(); }, 500);
+  }
+});
+/* 悬浮窗授权引导横幅：未授权且原生环境 → 显示；已授权 → 隐藏 */
+function updateBgBanner() {
+  const b = $("bgBanner");
+  if (!b) return;
+  if (NATIVE && window.CameraBridge && window.CameraBridge.hasOverlayPermission) {
+    let ok = false;
+    try { ok = window.CameraBridge.hasOverlayPermission(); } catch (e) { }
+    b.style.display = ok ? "none" : "flex";
+  } else {
+    b.style.display = "none";
+  }
+}
+$("bgBannerGo").onclick = () => { try { window.CameraBridge.openOverlaySettings(); } catch (e) { } };
+$("bgBannerClose").onclick = () => { $("bgBanner").style.display = "none"; };
+function updateDlFab() {
+  const fab = $("btnDlFab");
+  if (!fab) return;
+  const open = S.dlOpen && $("dlPanel").style.display === "flex";
+  const has = !!(S.dlItems && S.dlItems.length) || !!(S.queue && S.queue.pending && S.queue.pending.length);
+  fab.style.display = (!open && has) ? "flex" : "none";
+  const q = normQueue(S.queue) || [];
+  const remain = q.length || (S.dlItems ? S.dlItems.filter(r => r.state !== "ok" && r.state !== "skip").length : 0);
+  const b = $("dlFabBadge");
+  if (b) b.textContent = String(remain);
+}
+function openDlFab() {
+  if (!S.dlItems || !S.dlItems.length) {
+    const q = normQueue(S.queue) || [];
+    if (q.length) S.dlItems = q.map(x => ({ href: x.href, name: nameOf(x.href), state: "wait", err: "" }));
+  }
+  S.dlOpen = true;
+  $("dlPanel").style.display = "flex";
+  renderDl();
+  updateDlFab();
+}
+function fmtSize(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : (b / 1024).toFixed(0) + " KB"; }
+
+/* ===== 事件驱动自动备份 =====
+ * 相机 CCAPI 事件轮询：GET /ccapi/ver110/event/polling（ver110 为官方事件轮询功能族，端点由 topurlfordev 自报），
+ * 按下快门文件写入后相机立即返回 addedcontents（秒级），实现拍照即同步。
+ */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let evtSeq = 0;
+function nativeEventWatch() {
+  return new Promise((resolve, reject) => {
+    const cbName = "__evt_" + (++evtSeq);
+    window[cbName] = jsonStr => {
+      try { delete window[cbName]; } catch (e) { }
+      resolve(String(jsonStr || ""));
+    };
+    try {
+      // 官方 WebAPI.sendEventPolling：端点取 topurlfordev 自报，query 按官方 EventMethod 选定（普通请求-响应，响应体即事件 JSON）
+      const evPath = (S.evtPaths && S.evtPaths.polling) || "/ccapi/ver110/event/polling";
+      const q = (S.pollQuery === undefined || S.pollQuery === null) ? "?timeout=long" : S.pollQuery;
+      window.CameraBridge.eventWatch(S.base + evPath + q, "window." + cbName);
+    } catch (e) {
+      try { delete window[cbName]; } catch (e2) { }
+      reject(e);
+    }
+  });
+}
+function nativeMonitorWatch(onFrame) {
+  // 官方 monitoring 为持续 chunked 流（HttpCommunication.getChunkResponse）：事件帧（以 { 开头）即时回调 onFrame，
+  // 仅当连接结束/超时/异常/被停止时 resolve 结束信号（CLOSED/TIMEOUT/HTTP xxx/ERR xxx/STOPPED）。
+  return new Promise((resolve) => {
+    const cbName = "__evt" + (++evtSeq) + "m";
+    window[cbName] = r => {
+      const str = String(r == null ? "" : r);
+      if (str.charAt(0) === "{") { try { onFrame(str); } catch (e) { } return; }
+      try { delete window[cbName]; } catch (e) { }
+      resolve(str);
+    };
+    const moPath = (S.evtPaths && S.evtPaths.monitoring) || "/ccapi/ver100/event/monitoring";
+    try { window.CameraBridge.monitorWatch(S.base + moPath, "window." + cbName); }
+    catch (e) { try { delete window[cbName]; } catch (e2) { } resolve("ERR"); }
+  });
+}
+/* 官方事件帧处理：帧体即事件 JSON，addedcontents=新增文件（deletedcontents 不备份）。
+ * 同时负责相机恢复后的退避重置，以及 15s 轻量对账（覆盖相机繁忙期内部缓冲、延迟到达的事件）。 */
+async function processEventFrame(body, tag) {
+  if (S._evtRetry > 2000) { S._evtRetry = 2000; try { await scanLight(); } catch (e) { } }
+  const obj = parseJsonStream(body)[0] || {};
+  const added = obj.addedcontents || [];
+  if (added.length) { log("EVT " + tag + "收到 " + added.length + " 个新文件，自动备份", "ok"); await onNewFiles(added); }
+  if (Date.now() - (S.lastRecon || 0) > 15000) { S.lastRecon = Date.now(); try { await scanLight(); } catch (e) { } }
+}
+/* 事件循环单例：每次 connect 只允许一个长轮询循环存在。
+ * 旧版重复 connect/重连会并存两个循环：第二个请求被相机以 503 Already started 拒绝 → 发 DELETE 清理 →
+ * 又把第一个循环的会话踢掉 → 第一个循环再取又 Already started → 无限 GET+DELETE 风暴，拖垮相机（缩略图/下载全变慢）。
+ * 现在用代号 gen 让旧循环在下一个检查点自行退出，且旧循环绝不再发 DELETE。 */
+let evtLoopGen = 0;
+function stopEventLoop() {
+  evtLoopGen++;
+  try {
+    const mode = S.evtMode || (S.evtDead ? "timer" : "poll");
+    const ep = mode === "monitor" ? (S.evtPaths && S.evtPaths.monitoring) : (S.evtPaths && S.evtPaths.polling);
+    if (ep && window.CameraBridge && window.CameraBridge.stopEvent) window.CameraBridge.stopEvent(mode, S.base + ep);
+  } catch (e) { }
+  S.evtStarts = 0;
+}
+async function eventLoop() {
+  const gen = ++evtLoopGen;
+  // 官方事件主循环（对齐 EventThread.run：一次请求 -> 处理事件 -> 立即下一轮；monitoring 为持续 chunked 流）。
+  // 事件端点与方法在连接时由 topurlfordev 自报确定（S.evtMode）；HTTP 503 仅繁忙退避，不改变端点能力、不降级。
+  let mode = S.evtMode || (S.evtDead ? "timer" : "poll");
+  S._evtRetry = 2000;   // 相机繁忙退避：2s 起，每遇 503 ×2，上限 20s；收到真实事件帧重置
+  S.evtStarts = 0;
+  if (mode === "poll") log("EVT 事件轮询启动（" + ((S.evtPaths && S.evtPaths.polling) || "ver110 官方自报") + " " + (S.pollQuery || "?timeout=long") + "，按下快门秒级同步）", "ok");
+  else if (mode === "monitor") log("EVT 事件流监听启动（" + ((S.evtPaths && S.evtPaths.monitoring) || "ver100 官方自报") + "，按下快门秒级同步）", "ok");
+  else log("相机无官方事件端点，使用快速检测", "warn");
+  try {
+    await sleep(400);   // 让连接后的本地核对/自动备份先启动，避免事件请求与备份首个下载撞车
+    if (gen !== evtLoopGen) return;
+    while (S.connected && gen === evtLoopGen) {
+      if (mode === "poll") {
+        // 备份/扫描进行中暂停长轮询：相机是单控制端弱 HTTP 服务，get contents 进行中再挂一个事件请求会 503
+        if (S.busy || S.scanning) { await sleep(700); continue; }
+        let out = "";
+        try { out = String(await nativeEventWatch() || ""); } catch (e) { out = "ERR"; }
+        if (gen !== evtLoopGen || !S.connected) break;   // 已被新循环取代：旧会话不处理、不发 DELETE
+        if (!/^ERR/.test(out)) S._evtAt = Date.now();   // 事件通道有响应（含超时/繁忙）→ 后台心跳不再叠加轮询扫描
+        if (/^HTTP 404/.test(out)) {   // 官方端点互切：polling 404 且自报有 monitoring -> 改走官方 monitoring
+          if (S.evtPaths && S.evtPaths.monitoring) { mode = "monitor"; log("event/polling 不可用（404），按官方改用 event/monitoring 事件流", "warn"); continue; }
+          S.evtDead = true; mode = "timer"; log("相机固件无事件接口（404），切换为快速检测", "warn"); continue;
+        }
+        if (/^HTTP 400/.test(out)) {   // 官方轮询参数族降级（v110+ 只有 timeout 系列；v100 只有 continue）
+          const chain = { "?timeout=long": "?timeout=short", "?timeout=short": "?timeout=immediately", "?timeout=immediately": "", "?continue=on": "" };
+          if (Object.prototype.hasOwnProperty.call(chain, S.pollQuery)) {
+            S.pollQuery = chain[S.pollQuery];
+            log("相机不支持当前轮询参数，按官方枚举改用 " + (S.pollQuery || "无参 polling"), "warn");
+          }
+          continue;
+        }
+        if (/^HTTP 50[234]/.test(out)) {
+          if (/Already\s*started/i.test(out)) {
+            // 相机侧还残留上一次事件会话（官方文档 503 Already started）：按官方 DELETE 清理后再开始
+            S.evtStarts = (S.evtStarts || 0) + 1;
+            const epP = (S.evtPaths && S.evtPaths.polling) || "";
+            try { if (epP && window.CameraBridge && window.CameraBridge.stopEvent) window.CameraBridge.stopEvent("polling", S.base + epP); } catch (e) { }
+            if (S.evtStarts <= 2) {
+              log("EVT 相机残留上一次事件会话（Already started），已发 DELETE 清理后重试（仅重连/重开 App 时出现属正常）", "warn");
+              await sleep(1200);
+            } else {
+              // 反复清理不掉：放慢节奏，避免 GET+DELETE 风暴压垮相机
+              log("EVT 事件会话清理重试第 " + S.evtStarts + " 次，稍后再试…", "err");
+              await sleep(Math.min(1500 * S.evtStarts, 8000));
+            }
+            continue;
+          }
+          log("相机繁忙（" + out + "），稍后继续监听", "err");
+          S._evtRetry = Math.min(S._evtRetry * 2, 20000);   // 指数退避：相机越忙越少打扰
+          await sleep(S._evtRetry);
+          continue;
+        }
+        if (out === "TIMEOUT" || /^ERR/.test(out)) { await sleep(1000); continue; }
+        S.evtStarts = 0;   // 本轮正常拿到响应：会话清理计数归零
+        const body = out.trim();
+        if (body.length > 2 && body !== "{}") await processEventFrame(body, "轮询");
+        // 官方 EventThread：本轮响应处理完立即发起下一轮（无额外间隔）
+      } else if (mode === "monitor") {
+        let out = "";
+        try { out = String(await nativeMonitorWatch(frame => { S._evtAt = Date.now(); processEventFrame(frame, "事件流"); }) || ""); }
+        catch (e) { out = "ERR"; }
+        if (gen !== evtLoopGen || !S.connected) break;
+        if (!/^ERR/.test(out)) S._evtAt = Date.now();
+        if (/^HTTP 404/.test(out)) {   // monitoring 404 且自报有 polling -> 改走官方 polling
+          if (S.evtPaths && S.evtPaths.polling) { mode = "poll"; log("event/monitoring 不可用（404），按官方改用 event/polling", "warn"); continue; }
+          S.evtDead = true; mode = "timer"; log("事件流 monitoring 不可用（404），使用快速检测", "warn"); continue;
+        }
+        if (/^HTTP 50[234]/.test(out)) {
+          if (/Already\s*started/i.test(out)) {
+            S.evtStarts = (S.evtStarts || 0) + 1;
+            const epM = (S.evtPaths && S.evtPaths.monitoring) || "";
+            try { if (epM && window.CameraBridge && window.CameraBridge.stopEvent) window.CameraBridge.stopEvent("monitoring", S.base + epM); } catch (e) { }
+            if (S.evtStarts <= 2) {
+              log("EVT 相机残留上一次事件流（Already started），已发 DELETE 清理后重试（仅重连/重开 App 时出现属正常）", "warn");
+              await sleep(1200);
+            } else {
+              log("EVT 事件流清理重试第 " + S.evtStarts + " 次，稍后再试…", "err");
+              await sleep(Math.min(1500 * S.evtStarts, 8000));
+            }
+            continue;
+          }
+          log("相机繁忙（" + out + "），稍后继续监听", "err");
+          S._evtRetry = Math.min(S._evtRetry * 2, 20000);
+          await sleep(S._evtRetry);
+          continue;
+        }
+        if (out === "STOPPED") { await sleep(500); continue; }
+        if (out === "CLOSED" || out === "TIMEOUT" || /^ERR/.test(out)) { await sleep(2500); continue; }   // 流结束/超时：节流重建
+        S.evtStarts = 0;
+        if (out.charAt(0) === "{") await processEventFrame(out, "事件流");   // 兜底：帧直接落到 resolve
+      } else {
+        await sleep(S.timerS * 1000);   // 快速检测：仅当固件自报确实无事件端点时进入（503 繁忙不会落到这里）
+        if (!S.connected || S.busy || gen !== evtLoopGen) continue;
+        await scanLight();
+      }
+    }
+  } finally {
+    // 官方 EventThread.stopThread：退出监听（断开连接）时按当前方法发 DELETE，清理相机侧事件会话；
+    // 被新循环取代的旧循环（gen 不匹配）不发 DELETE，避免误杀新会话。
+    if (gen === evtLoopGen) {
+      try {
+        const ep = mode === "monitor" ? (S.evtPaths && S.evtPaths.monitoring) : (S.evtPaths && S.evtPaths.polling);
+        if (ep && window.CameraBridge && window.CameraBridge.stopEvent) window.CameraBridge.stopEvent(mode, S.base + ep);
+      } catch (e) { }
+    }
+  }
+}
+/* 增量核对（不再每次重新识别整张卡）：
+ *  1) 只列一次卡根目录（1 个请求）发现新增/删除的目录与根下文件；
+ *  2) 每个已跟踪目录先发一次官方 ?kind=number 取 contentsnumber：
+ *     计数与上次一致 → 直接跳过，完全不拉文件列表；
+ *     计数变化（或首次没有计数 / 相机不支持 number）→ 才 listDir 该目录做差异合并。
+ *  只有手动「刷新」或首次连接/换卡时才走 scan() 全量递归扫描。 */
+async function dirCountOf(dirPath) {
+  const o = parseJsonStream(await apiText(camUrl(dirPath) + "?kind=number"))[0] || {};
+  const n = parseInt(o.contentsnumber, 10);
+  return isNaN(n) ? null : n;
+}
+async function scanLight() {
+  if (!S.cardPath || S.scanning || S.busy) return;
+  S.scanning = true;
+  try {
+    let rootPaths = [];
+    try { rootPaths = await listDir(camUrl(S.cardPath)); } catch (e) { return; }
+    const added = [];
+    const rootDirs = [];
+    for (const p of rootPaths) {
+      const n = nameOf(p);
+      if (n.includes(".")) {
+        if (BACKUP_EXTS.includes("." + n.split(".").pop().toLowerCase()) && !S.files.includes(p)) added.push(p);
+      } else rootDirs.push(p);
+    }
+    // 目录集合：保留原有 + 根目录新出现的；根目录已不存在的旧目录直接移除（小改动但通常不会碰到）
+    for (const d of rootDirs) if (!dirCache.dirs.includes(d)) dirCache.dirs.push(d);
+    if (rootDirs.length) {
+      dirCache.dirs = dirCache.dirs.filter(d => rootDirs.some(rd => d === rd || d.startsWith(rd + "/")) || !rootDirs.some(rd => rd.startsWith(d + "/")));
+    } else if (!rootPaths.length) {
+      dirCache.dirs = [];
+    }
+    if (!S.dirCounts) S.dirCounts = {};
+    let countsChanged = false;
+    // 索引遍历（listDir 过程中可能发现新的子目录并追加）
+    for (let di = 0; di < dirCache.dirs.length; di++) {
+      const dir = dirCache.dirs[di];
+      const prev = S.dirCounts[dir];
+      let num = null, haveNum = false;
+      if (!S.noNum) {
+        try { num = await dirCountOf(dir); haveNum = (num != null); }
+        catch (e) {
+          const em = (e && e.message) || "";
+          // 相机忙 / 网络瞬断 / 5xx：只是本轮没拿到计数，跳过该目录下轮再对（不能因此把增量永久降级成每次全列）
+          if (isBusy(em) || isDisconnect(em) || /^HTTP 5\d\d/.test(em)) continue;
+          S.noNum = true;                    // 400/404 等确定性不支持 kind=number → 退回直接列目录
+        }
+      }
+      if (haveNum && prev !== undefined && prev === num) continue;   // 计数没变：零文件列表请求
+      const durl = camUrl(dir);
+      // 目录计数已变化：清掉该目录的分页缓存，确保 ≥100 条的目录重新取 pagenumber（新文件可能落在新增页）
+      try { const pc = window.__pageCache; if (pc) delete pc[durl]; } catch (eP) { }
+      let paths = [];
+      try { paths = await listDir(durl); } catch (e) { continue; }
+      let cnt = 0;
+      for (const href of paths) {
+        const n = nameOf(href);
+        if (!n.includes(".")) {   // 嵌套子目录（部分固件的根目录只给一级目录）
+          if (!dirCache.dirs.includes(href)) { dirCache.dirs.push(href); delete S.dirCounts[href]; }
+          continue;
+        }
+        if (!BACKUP_EXTS.includes("." + n.split(".").pop().toLowerCase())) continue;
+        cnt++;
+        if (!S.files.includes(href)) added.push(href);
+      }
+      const nc = haveNum ? num : cnt;
+      if (S.dirCounts[dir] !== nc) { S.dirCounts[dir] = nc; countsChanged = true; }
+    }
+    if (added.length) {
+      log(`检测到 ${added.length} 个新文件，自动同步…`, "ok");
+      S.files = S.files.concat(added);
+      S.visible = Math.max(S.visible, 60);
+      render();
+      saveCamCache({ files: S.files, dirs: dirCache.dirs, counts: S.dirCounts, noNum: !!S.noNum });
+      if (S.auto) await runBackup(added, true);
+    } else if (countsChanged) {
+      saveCamCache({ files: S.files, dirs: dirCache.dirs, counts: S.dirCounts, noNum: !!S.noNum });
+    }
+  } catch (e) {
+    if (!S.connected) return;   // 单个周期失败静默，下个周期自动重试
+  } finally {
+    S.scanning = false;
+    retryFailedThumbs();   // 扫描结束后补刷缩略图
+  }
+}
+/* 后台心跳入口：由 Java Handler 每 2s 强制唤醒（WebView 退后台后 JS 定时器被系统节流，
+ * evaluateJavascript 唤醒不受影响）。仅后台生效：前台由 eventLoop 定时驱动，本入口空转，
+ * 两条通道互不重复扫描。 */
+window.__bgTick = function () {
+  if (!S.connected || S.busy || S.scanning) return;
+  if (!document.hidden) return;   // 前台交给 eventLoop
+  if (Date.now() - (window.__lastBgTick || 0) < 800) return;
+  // 事件通道（poll/monitor）本身由原生回调驱动：最近 90s 内有响应说明通道活着，
+  // 后台不再每 2s 叠加一次目录扫描（会和单流相机的长轮询/下载抢请求，触发 503）
+  if ((S.evtMode === "poll" || S.evtMode === "monitor") && Date.now() - (S._evtAt || 0) < 90000) return;
+  window.__lastBgTick = Date.now();
   scanLight();
 };
-async function onNewFiles(added){
-  if(S.busy) return;
-  const newFiles=added.filter(h=>{
-    const n=nameOf(h);
-    if(!n.includes(".")) return false;
-    return BACKUP_EXTS.includes("."+n.split(".").pop().toLowerCase());
+async function onNewFiles(added) {
+  if (S.busy) return;   // 备份中不并发处理事件：文件留给兜底扫描下一轮发现（不丢失）
+  const newFiles = added.filter(h => {
+    const n = nameOf(h);
+    if (!n.includes(".")) return false;
+    return BACKUP_EXTS.includes("." + n.split(".").pop().toLowerCase());
   });
-  if(!newFiles.length) return;
-  const unseen=newFiles.filter(h=>!S.files.includes(h));
-  if(unseen.length){
-    S.files=S.files.concat(unseen);
-    S.visible=Math.max(S.visible,50);
+  if (!newFiles.length) return;
+  const unseen = newFiles.filter(h => !S.files.includes(h));
+  if (unseen.length) {
+    S.files = S.files.concat(unseen);
+    S.visible = Math.max(S.visible, 60);
     render();
+    saveCamCache({ files: S.files });
   }
-  if(S.auto){
-    await runBackup(newFiles,true);
-  }else{
-    toast("发现新文件 "+newFiles.length+" 个，可手动勾选备份");
+  if (S.auto) {
+    // 自动备份：新文件直接下载到手机相册
+    await runBackup(newFiles, true);
+  } else {
+    toast("发现新文件 " + newFiles.length + " 个，可手动勾选备份");
   }
 }
-async function fetchBlob(href,offset,onProg){
-  if(NATIVE){
-    const r=await nativeDownload(camUrl(href),nameOf(href),offset||0,onProg);
-    return {complete:!!r.complete,bytes:r.bytes||0,offset:r.offset||0,verified:!!r.verified,time:r.time||0};
+async function fetchBlob(href, expectSize, onProg) {
+  if (NATIVE) {
+    // 原生 App：每次完整下载（内存缓冲/私有临时文件，校验完整才写相册，不留半个文件）
+    const r = await nativeDownload(camUrl(href), nameOf(href), expectSize || 0, onProg);
+    return { complete: !!r.complete, bytes: r.bytes || 0, verified: !!r.verified, skipped: !!r.skipped, time: r.time || 0 };
   }
-  const r=await fetch(camUrl(href));
-  if(!r.ok) throw new Error("HTTP "+r.status);
-  const blob=await r.blob();
-  await saveBlob(blob,nameOf(href));
-  return {complete:true,bytes:blob.size,verified:false};
+  // 网页版：浏览器下载全量下载
+  const r = await fetch(camUrl(href));
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const blob = await r.blob();
+  await saveBlob(blob, nameOf(href));
+  return { complete: true, bytes: blob.size, verified: false };
 }
-async function saveBlob(blob,name){
-  const ext=name.split(".").pop().toLowerCase();
-  const type={jpg:"image/jpeg",jpeg:"image/jpeg",cr3:"image/x-canon-cr3",cr2:"image/x-canon-cr2",heif:"image/heif",hif:"image/heif",mp4:"video/mp4",mov:"video/quicktime"}[ext]||blob.type||"application/octet-stream";
-  const fb=new File([blob],name,{type});
-  if(window.showSaveFilePicker){
-    try{
-      const h=await window.showSaveFilePicker({suggestedName:name});
-      const w=await h.createWritable(); await w.write(fb); await w.close(); return;
-    }catch(e){ if(e&&e.name==="AbortError") return; }
+async function saveBlob(blob, name) {
+  const ext = name.split(".").pop().toLowerCase();
+  const type = { jpg:"image/jpeg", jpeg:"image/jpeg", cr3:"image/x-canon-cr3", cr2:"image/x-canon-cr2", heif:"image/heif", hif:"image/heif", mp4:"video/mp4", mov:"video/quicktime" }[ext] || blob.type || "application/octet-stream";
+  const fb = new File([blob], name, { type });
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await window.showSaveFilePicker({ suggestedName: name });
+      const w = await h.createWritable(); await w.write(fb); await w.close(); return;
+    } catch (e) { if (e && e.name === "AbortError") return; /* 用户取消 */ }
   }
-  const url=URL.createObjectURL(fb);
-  const a=document.createElement("a");
-  a.href=url; a.download=name; document.body.appendChild(a); a.click();
-  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); },4000);
+  const url = URL.createObjectURL(fb);
+  const a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
 }
-function isDisconnect(m){ return /(Timeout|timed out|SocketException|ConnectException|eof|无法连接|Connection refused|网络|reset)/i.test(m||""); }
-function isBusy(m){ return /^HTTP (502|503|504|429)/.test(m||""); }
-async function probeCamera(){
-  try{
-    const r=reqTextFast(S.base+"/ccapi/ver100/topurlfordev");
-    return /^\s*\{/.test(r);
-  }catch(e){ return false; }
-}
-function fmtSize(b){ return b>1048576?(b/1048576).toFixed(1)+" MB":(b/1024).toFixed(0)+" KB"; }
-function showResult(results){
-  const okN=results.filter(r=>r.ok).length;
-  const bad=results.filter(r=>!r.ok);
-  $("rStat").innerHTML=`共 <b>${results.length}</b> 个文件 · 成功 <b style="color:var(--ok,#2e9e5b)">${okN}</b> · 失败 <b style="color:#d93b3b">${bad.length}</b>`;
-  const box=$("rList");
-  box.innerHTML="";
-  if(!bad.length){
-    box.innerHTML='<div style="padding:14px;color:var(--sub);font-size:13px;text-align:center">全部备份成功，照片已存入相册「CanonBackup」</div>';
-  }else{
-    for(const r of bad){
-      const d=document.createElement("div");
-      d.className="ritem";
-      d.innerHTML='<span class="rname">'+escapeHtml(r.name)+'</span><span class="rerr">'+escapeHtml(r.err||"失败")+'</span>';
-      box.appendChild(d);
-    }
-  }
-  $("btnRetryFail").style.display=bad.length?"":"none";
-  $("resultModal").classList.add("show");
-  S.lastFail=bad.map(r=>r.href);
-}
-$("btnRetryFail").onclick=()=>{
-  const hs=(S.dlItems||[]).filter(d=>d.state==="fail").map(d=>d.href);
-  $("resultModal").classList.remove("show");
-  if(!hs.length) return;
-  toast("重试 "+hs.length+" 个失败文件");
-  runBackup(hs,false);
-};
-function escapeHtml(s){ return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+
 /* ===== 全部文件权限 ===== */
-function updAllFiles(){
-  const b=$("btnAllFiles");
-  if(!b||!window.CameraBridge||!window.CameraBridge.hasAllFilesAccess) return;
-  try{
-    const ok=!!window.CameraBridge.hasAllFilesAccess();
-    b.textContent=ok?"已开启":"去开启";
-    b.style.color=ok?"var(--ok,#2e7d32)":"var(--accent,#1565c0)";
-  }catch(e){ b.textContent="不支持"; }
-}
-$("btnAllFiles").onclick=()=>{
-  try{
-    if(window.CameraBridge&&window.CameraBridge.hasAllFilesAccess&&window.CameraBridge.hasAllFilesAccess()){
-      updAllFiles(); toast("权限已开启");
-    }else if(window.CameraBridge&&window.CameraBridge.openAllFilesSettings){
-      window.CameraBridge.openAllFilesSettings();
-    }else{
-      toast("当前系统不支持，请手动到系统设置开启");
+  function updAllFiles() {
+    const b = $("btnAllFiles");
+    if (!b || !window.CameraBridge || !window.CameraBridge.hasAllFilesAccess) return;
+    try {
+      const ok = !!window.CameraBridge.hasAllFilesAccess();
+      b.textContent = ok ? "已开启" : "去开启";
+      b.style.color = ok ? "var(--ok,#2e7d32)" : "var(--accent,#1565c0)";
+    } catch (e) { b.textContent = "不支持"; }
+  }
+  $("btnAllFiles").onclick = () => {
+    try {
+      if (window.CameraBridge && window.CameraBridge.hasAllFilesAccess && window.CameraBridge.hasAllFilesAccess()) {
+        updAllFiles(); toast("权限已开启");
+      } else if (window.CameraBridge && window.CameraBridge.openAllFilesSettings) {
+        window.CameraBridge.openAllFilesSettings();
+      } else {
+        toast("当前系统不支持，请手动到系统设置开启");
+      }
+    } catch (e) { toast("无法打开系统设置"); }
+  };
+  /* ===== 事件 ===== */
+  $("btnConnect").onclick = connect;
+/* 自动查找：SSDP + 同网段扫描找相机，找到后列出可点选 */
+$("btnFind").onclick = async () => {
+  if (!NATIVE) { toast("自动查找仅 App 版可用，请手动填写相机 IP"); return; }
+  if (S.discBusy) { toast("正在查找中，请稍候…"); return; }
+  const btn = $("btnFind");
+  const sch = ($("selScheme") && $("selScheme").value === "https") ? "https" : "http";
+  const port = ($("inpPort").value || "").trim() || (sch === "https" ? "443" : "8080");
+  btn.disabled = true; btn.textContent = "查找中…";
+  try {
+    const list = await discoverCameras(sch, port, "");
+    showFound(list);
+    if (!list.length) {
+      log("自动查找：未发现相机", "err");
+      toast("未找到相机，请确认相机已开机且与手机在同一 Wi-Fi");
+    } else if (list.length === 1) {
+      const d = list[0];
+      $("inpIp").value = d.ip;
+      $("inpPort").value = String(d.port || port);
+      if ($("selScheme")) $("selScheme").value = d.scheme === "https" ? "https" : "http";
+      log(`找到相机：${d.name || d.model || "Canon 相机"}（${d.scheme}://${d.ip}:${d.port}）`, "ok");
+      toast("找到相机 " + d.ip);
+    } else {
+      toast("找到 " + list.length + " 台相机，请点选一台");
     }
-  }catch(e){ toast("无法打开系统设置"); }
+  } finally { btn.disabled = false; btn.textContent = "自动查找"; }
 };
-$("btnSetup").onclick=()=>{
-  const s=$("secSetup");
-  s.style.display=s.style.display==="none"?"block":"none";
+$("btnRefresh").onclick = async () => {
+  if (!S.connected) return;
+  if (S.busy) { toast("备份进行中，完成后再刷新"); return; }   // 相机单流：备份期间不插全量扫描
+  if (S.scanning) { toast("正在扫描，请稍候"); return; }
+  await scan();
+  await markLocalBacked();   // 本地双向核对：已删除的文件自动解除「已备份」标记
 };
-$("btnDiag").onclick=()=>{
-  if(!NATIVE){ toast("诊断功能仅 App 版可用"); return; }
-  const ip=$("inpIp").value.trim()||S.ip;
-  const port=$("inpPort").value.trim()||"8080";
-  log("==== 网络诊断 "+ip+":"+port+" ====","ok");
-  try{
-    const r=window.CameraBridge.diagnose(ip,port);
-    log(esc(r).replace(/\n/g,"<br>"));
-  }catch(e){
-    log("诊断失败："+e.message,"err");
+$("btnResume").onclick = async () => {
+  if (!S.queue || !S.queue.pending.length) { renderQueueBtn(); return; }
+  if (!S.connected || !S.base) {
+    // 未连接时点继续备份：先自动连上相机，连上后 connect() 会自动续传队列（不再出现"点了没反应/全失败"）
+    toast("请先连接相机，正在自动连接…");
+    if ($("inpIp").value.trim()) await connect(); else await autoConnect();
+    if (!S.connected) toast("相机未连接；连上后会自动继续备份");
+    return;
+  }
+  if (S.busy && !S.paused && Date.now() - (S.lastProgAt || 0) < 8000) { toast("备份正在进行中，请稍候…"); return; }
+  toast("继续备份 " + S.queue.pending.length + " 个文件");
+  runBackup([], false, true);   // runBackup 会自动合并队列；force 保证旧任务卡住（暂停/无进度）时也能重新拉起
+};
+$("btnDlClose").onclick = () => { S.dlOpen = false; $("dlPanel").style.display = "none"; updateDlFab(); };
+$("btnDlClear").onclick = () => {
+  S.stop = true;             // ① 停止正在运行的备份 worker
+  S.gen = (S.gen || 0) + 1;  // ② 作废旧任务收尾，防止其污染新任务状态
+  S.busy = false;            // ③ 立即释放，重新全选备份可马上启动
+  S.paused = false;
+  S.dlItems = []; S.dlOpen = false;
+  clearQueue(); S.queue = null;
+  $("btnStop").disabled = true; $("btnStop").textContent = "停止";
+  $("dlPanel").style.display = "none";
+  $("dlSpeed").textContent = "";
+  renderQueueBtn(); renderDl();
+  toast("备份任务已清除");
+};
+$("btnSetup").onclick = () => {
+  const s = $("secSetup");
+  s.style.display = s.style.display === "none" ? "block" : "none";
+};
+/* 仅直连模式 */
+$("btnAll").onclick = () => {
+  // 当前视图（含筛选/搜索）所有卡片里可备份的文件
+  const list = [];
+  for (const t of (S._viewTiles || [])) for (const h of tileSelectable(t)) list.push(h);
+  if (list.length && S.selected.size >= list.length) S.selected.clear();
+  else { S.selected.clear(); list.forEach(f => S.selected.add(f)); }
+  render();
+};
+$("btnNone").onclick = () => { S.selected.clear(); render(); };
+$("btnViewClose").onclick = () => $("viewer").classList.remove("show");
+/* 网络诊断：逐项检查 Wi-Fi、网段、TCP、HTTP，结果写入日志 */
+$("btnDiag").onclick = () => {
+  if (!NATIVE) { toast("诊断功能仅 App 版可用"); return; }
+  const schEl = $("selScheme");
+  const scheme = (schEl && schEl.value === "https") ? "https" : "http";
+  const ip = $("inpIp").value.trim() || S.ip;
+  const port = $("inpPort").value.trim() || (scheme === "https" ? "443" : "8080");
+  log("==== 网络诊断 " + scheme + "://" + ip + ":" + port + " ====", "ok");
+  try {
+    const r = window.CameraBridge.diagnose(scheme, ip, port);
+    log(r);
+  } catch (e) {
+    log("诊断失败：" + e.message, "err");
   }
 };
-$("btnCopyLog").onclick=()=>{
-  const text=S.log.replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"');
-  if(NATIVE){
+/* 复制日志：去掉 HTML 标签后进剪贴板，方便粘贴给开发者 */
+$("btnCopyLog").onclick = () => {
+  const text = S.log.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"');
+  if (NATIVE) {
     window.CameraBridge.copyText(text);
     toast("日志已复制，请粘贴发给我");
-  }else{
-    const ta=document.createElement("textarea");
-    ta.value=text; document.body.appendChild(ta); ta.select();
-    try{ document.execCommand("copy"); toast("日志已复制"); }catch(e){ toast("请长按日志手动复制"); }
+  } else {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("日志已复制"); } catch (e) { toast("请长按日志手动复制"); }
     ta.remove();
   }
 };
 /* 预览左右滑动 */
 {
-  let tx=null;
-  const v=$("viewer");
-  v.addEventListener("touchstart",e=>{ tx=e.touches[0].clientX; },{passive:true});
-  v.addEventListener("touchend",e=>{
-    if(tx===null) return;
-    const dx=e.changedTouches[0].clientX-tx;
-    tx=null;
-    if(dx>50) prevPreview(); else if(dx<-50) nextPreview();
-  },{passive:true});
+  let tx = null;
+  const v = $("viewer");
+  v.addEventListener("touchstart", e => { tx = e.touches[0].clientX; }, { passive: true });
+  v.addEventListener("touchend", e => {
+    if (tx === null) return;
+    const dx = e.changedTouches[0].clientX - tx;
+    tx = null;
+    if (dx > 50) prevPreview(); else if (dx < -50) nextPreview();
+  }, { passive: true });
 }
-/* 筛选 tab */
-document.querySelectorAll("#tabs button").forEach(b=>{
-  b.onclick=()=>{
-    document.querySelectorAll("#tabs button").forEach(x=>x.classList.remove("on"));
+/* 筛选 tab：切换类型时清空已选，确保当前页签下「备份选中」只下载该类型文件 */
+document.querySelectorAll("#tabs button").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll("#tabs button").forEach(x => x.classList.remove("on"));
     b.classList.add("on");
-    S.filter=b.dataset.f;
-    S.visible=48;
+    S.filter = b.dataset.f;
+    S.selected.clear();
+    S.visible = 60;
     render();
   };
 });
-/* 滚动加载 */
+/* 滚动加载：哨兵进入视口 → 追加下一批 */
 {
-  const more=$("more");
-  const obs=new IntersectionObserver(es=>{
-    if(es[0].isIntersecting&&S.connected){ S.visible+=48; render(); }
-  },{rootMargin:"300px"});
+  const more = $("more");
+  const obs = new IntersectionObserver(es => {
+    if (es[0].isIntersecting && S.connected) { S.visible += 60; render(); }
+  }, { rootMargin: "300px" });
   obs.observe(more);
 }
-/* 排序条 */
-const SORT_LABEL={date:"时间",name:"名称",size:"大小"};
-function syncSortUI(){
-  const cur=(S.sort||"date_desc").split("_");
-  const key=cur[0],dir=cur[1]||"desc";
-  document.querySelectorAll("#sortbar button").forEach(b=>{
-    const on=b.dataset.k===key;
-    b.classList.toggle("on",on);
-    b.innerHTML=SORT_LABEL[b.dataset.k]+(on?(dir==="desc"?" ↓":" ↑"):" ↓");
-  });
+/* 排序：三键合并为一个按钮 + 弹出菜单；同一字段再点一次翻转方向 */
+const SORT_LABEL = { date: "时间", name: "名称", size: "大小" };
+const SORT_DEFAULT_DIR = { date: "desc", name: "asc", size: "desc" };   // 切到新字段时的默认方向
+let sortMenuOpen = false;
+function sortKeyDir() {
+  const cur = (S.sort || "date_desc").split("_");
+  if (!SORT_LABEL[cur[0]]) return { key: "date", dir: "desc" };
+  return { key: cur[0], dir: cur[1] === "asc" ? "asc" : "desc" };
 }
-document.querySelectorAll("#sortbar button").forEach(b=>{
-  b.onclick=()=>{
-    const key=b.dataset.k;
-    const cur=(S.sort||"date_desc").split("_");
-    if(cur[0]===key){
-      S.sort=key+"_"+(cur[1]==="desc"?"asc":"desc");
-    }else{
-      S.sort=key+"_desc";
-    }
-    localStorage.setItem("cam_sort",S.sort);
-    S.visible=50;
-    syncSortUI();
-    render();
-  };
-});
-syncSortUI();
-/* 搜索框 */
-$("inpSearch").addEventListener("input",()=>{ S.search=$("inpSearch").value; S.visible=50; render(); });
-$("btnSearchClear").onclick=()=>{ $("inpSearch").value=""; S.search=""; S.visible=50; render(); $("inpSearch").focus(); };
-$("searchBox").onclick=e=>{
-  const sb=$("searchBox");
-  if(!sb.classList.contains("open")){
-    sb.classList.add("open");
-    $("inpSearch").focus();
+function setSortMenu(open) {
+  sortMenuOpen = !!open;
+  const m = $("sortMenu");
+  if (m) m.style.display = sortMenuOpen ? "" : "none";
+}
+function syncSortUI() {
+  const cur = sortKeyDir();
+  const b = $("btnSort");
+  if (b) b.textContent = SORT_LABEL[cur.key] + (cur.dir === "desc" ? " ↓" : " ↑");
+  const m = $("sortMenu");
+  if (!m) return;
+  const items = m.children || [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (!it || !it.dataset || !SORT_LABEL[it.dataset.k]) continue;
+    const on = it.dataset.k === cur.key;
+    it.classList.toggle("on", on);
+    const base = SORT_LABEL[it.dataset.k];
+    it.innerHTML = base + (on ? '<span class="mk">' + (cur.dir === "desc" ? "↓ 大在前" : "↑ 小在前") + '</span>' : "");
   }
+}
+/* 选中某个排序字段：已在该字段 → 翻转升降序；否则切字段并用默认方向 */
+function pickSort(key) {
+  if (!SORT_LABEL[key]) return;
+  const cur = sortKeyDir();
+  const dir = cur.key === key ? (cur.dir === "desc" ? "asc" : "desc") : (SORT_DEFAULT_DIR[key] || "desc");
+  S.sort = key + "_" + dir;
+  localStorage.setItem("cam_sort", S.sort);
+  S.visible = 60;
+  setSortMenu(false);
+  syncSortUI();
+  render();
+}
+if ($("btnSort")) $("btnSort").onclick = e => {
+  if (e && e.stopPropagation) e.stopPropagation();
+  setSortMenu(!sortMenuOpen);
+  if (sortMenuOpen) syncSortUI();
 };
-$("inpIp").value=S.ip; $("inpPort").value=S.port;
-S.queue=loadQueue();
-S.queue=S.queue&&{pending:normQueue(S.queue)||[],ts:S.queue.ts};
-if(S.queue&&!S.queue.pending.length){ clearQueue(); S.queue=null; }
-renderQueueBtn();
-$("chkAuto").checked=S.auto;
-$("swAuto").classList.toggle("on",S.auto);
-$("chkAuto").onchange=e=>{ S.auto=e.target.checked; $("swAuto").classList.toggle("on",S.auto); setKnob("swAuto",S.auto); localStorage.setItem("cam_auto",S.auto?"1":"0"); };
-$("chkAutoAll").checked=S.autoAll;
-$("swAutoAll").classList.toggle("on",S.autoAll);
-$("chkAutoAll").onchange=e=>{ S.autoAll=e.target.checked; $("swAutoAll").classList.toggle("on",S.autoAll); setKnob("swAutoAll",S.autoAll); localStorage.setItem("cam_autoall",S.autoAll?"1":"0"); };
-function setKnob(swId,on){
-  const sw=$(swId),box=sw.parentElement;
-  box.style.width="44px"; box.style.minWidth="44px"; box.style.maxWidth="44px";
-  sw.style.width="44px"; sw.style.minWidth="44px";
-  sw.querySelector(".knob").style.left=on?"22px":"2px";
-}
-setKnob("swAuto",S.auto); setKnob("swAutoAll",S.autoAll);
-$("selPar").value=String(S.par);
-$("selPar").onchange=e=>{ S.par=parseInt(e.target.value)||1; localStorage.setItem("cam_par",String(S.par)); };
-$("inpPollS").value=String(S.pollS);
-$("inpPollS").onchange=e=>{ const v=parseFloat(e.target.value); if(isNaN(v)||v<1){ e.target.value="2.5"; S.pollS=2.5; }else{ S.pollS=v; } localStorage.setItem("cam_poll_s",String(S.pollS)); };
-$("inpTimerS").value=String(S.timerS);
-$("inpTimerS").onchange=e=>{ const v=parseFloat(e.target.value); if(isNaN(v)||v<1){ e.target.value="2.5"; S.timerS=2.5; }else{ S.timerS=v; } localStorage.setItem("cam_timer_s",String(S.timerS)); };
-refreshKeepBtn();
-if(NATIVE){ try{ window.CameraBridge.ensureStoragePermission(); }catch(e){} }
-loadBacked(); loadMeta(); loadOpenGroups();
-applyModeUI(true);
-function applyModeUI(first){
-  const b=$("btnConnect");
-  if(first){
-    log(NATIVE?"佳能备份 v1.2.84（原生版：官方 CCAPI 事件驱动，拍照秒级同步）":"佳能备份 v1.2.84（网页预览版：受浏览器 CORS 限制，仅演示界面）","ok");
+{
+  const m = $("sortMenu");
+  const items = (m && m.children) || [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    it.onclick = e => {
+      if (e && e.stopPropagation) e.stopPropagation();
+      pickSort(it.dataset.k);
+    };
   }
-  const isWeb=!NATIVE;
-  $("btnKeep").style.display=isWeb?"none":"";
-  $("btnAllFiles").style.display=isWeb?"none":"";
-  $("btnDiag").style.display=isWeb?"none":"";
 }
-function startTimer(){
-  setInterval(async()=>{
-    if(!S.connected||S.busy) return;
-    try{ await scanLight(); }catch(e){}
-  },S.timerS*1000);
+document.addEventListener("click", () => { if (sortMenuOpen) setSortMenu(false); });
+syncSortUI();
+/* 搜索框：实时过滤文件名（激活时平铺展示，清空恢复日期分组） */
+function closeSearch() {
+  const w = $("searchWrap");
+  if (w) w.classList.remove("open");
+  if (S.search) { $("inpSearch").value = ""; S.search = ""; S.visible = 60; render(); }
 }
+$("btnSearchToggle").onclick = () => {
+  const w = $("searchWrap");
+  if (!w) return;
+  const open = !w.classList.contains("open");
+  w.classList.toggle("open", open);
+  if (open) { setTimeout(() => { try { $("inpSearch").focus(); } catch (e) { } }, 30); }
+  else closeSearch();
+};
+$("inpSearch").addEventListener("input", () => { S.search = $("inpSearch").value; S.visible = 60; render(); });
+$("inpSearch").addEventListener("keydown", e => { if (e.key === "Enter") { try { $("inpSearch").blur(); } catch (e2) { } } });
+$("btnSearchClear").onclick = () => {
+  $("inpSearch").value = ""; S.search = ""; S.visible = 60; render();
+  const w = $("searchWrap");
+  if (w && w.classList.contains("open")) { $("inpSearch").focus(); } else closeSearch();
+};
+$("inpIp").value = S.ip; $("inpPort").value = S.port;
+$("selScheme").value = S.scheme;
+$("selScheme").onchange = e => {
+  const ns = e.target.value === "https" ? "https" : "http";
+  const old = S.scheme;
+  S.scheme = ns;
+  localStorage.setItem("cam_scheme", ns);
+  const p = $("inpPort");
+  const pv = (p.value || "").trim();
+  // 端口仍是另一协议的默认值时才自动切换，用户自定义端口保持不动
+  if (old !== "https" && ns === "https" && (pv === "" || pv === "8080")) p.value = "443";
+  else if (old === "https" && ns !== "https" && (pv === "" || pv === "443")) p.value = "8080";
+};
+S.queue = loadQueue();
+S.queue = S.queue && { pending: normQueue(S.queue) || [], ts: S.queue.ts };
+if (S.queue && !S.queue.pending.length) { clearQueue(); S.queue = null; }
+renderQueueBtn();
+$("chkAuto").checked = S.auto;
+$("swAuto").classList.toggle("on", S.auto);
+$("chkAuto").onchange = e => { S.auto = e.target.checked; $("swAuto").classList.toggle("on", S.auto); setKnob("swAuto", S.auto); localStorage.setItem("cam_auto", S.auto ? "1" : "0"); };
+$("chkAutoAll").checked = S.autoAll;
+$("swAutoAll").classList.toggle("on", S.autoAll);
+$("chkAutoAll").onchange = e => { S.autoAll = e.target.checked; $("swAutoAll").classList.toggle("on", S.autoAll); setKnob("swAutoAll", S.autoAll); localStorage.setItem("cam_autoall", S.autoAll ? "1" : "0"); };
+function setKnob(swId, on) {
+  const sw = $(swId), box = sw.parentElement;
+  box.style.width = "40px"; box.style.minWidth = "40px"; box.style.maxWidth = "40px";
+  sw.style.width = "40px"; sw.style.minWidth = "40px";
+  sw.querySelector(".knob").style.left = on ? "20px" : "2px";
+}
+setKnob("swAuto", S.auto); setKnob("swAutoAll", S.autoAll);
+
+$("inpTimerS").value = String(S.timerS);
+$("inpTimerS").onchange = e => { const v = parseFloat(e.target.value); if (isNaN(v) || v < 1) { e.target.value = "5"; S.timerS = 5; } else { S.timerS = v; } localStorage.setItem("cam_timer_s", String(S.timerS)); };
+refreshKeepBtn();
+$("btnStop").onclick = () => { if (S.busy) { S.stop = true; $("btnStop").disabled = true; $("btnStop").textContent = "停止中…"; } };
+// 原生 App：启动时请求存储权限（写入相册）
+if (NATIVE) { try { window.CameraBridge.ensureStoragePermission(); } catch (e) {} }
+applyModeUI(true);
+$("btnBackup").onclick = backup;
+// App 启动即自动查找相机并连接（无需手动输入 IP）；找到不到时保持未连接，可点「连接相机」或「自动查找」重试
+if (NATIVE) setTimeout(() => { autoConnect(); }, 600);
 </script>
 <script>
-(function(){
-  document.documentElement.style.setProperty('--sb-h','0px');
+(function () {
+  // 非沉浸式布局：状态栏由系统渲染（浅色 + 深色图标），页面内容不延伸，
+  // header 顶部无需补偿，此脚本仅保留 --sb-h 变量供需要处引用。
+  document.documentElement.style.setProperty('--sb-h', '0px');
 })();
 </script>
 </body>

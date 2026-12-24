@@ -10,8 +10,8 @@ android {
         applicationId "com.canon.backup"
         minSdk 29
         targetSdk 34
-        versionCode 95
-        versionName "1.2.84"
+        versionCode 114
+        versionName "1.9.1"
     }
 
     buildTypes {
